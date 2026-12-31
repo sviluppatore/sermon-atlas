@@ -1,0 +1,2 @@
+f2ffcfff6b926d89d67179c70ae0cab41a4a68782290ba0f5e3ea6fb013606ad  sermonatlas_ynh.tar.gz
+de1e89aa1bde4469d50d8660e9078c01747be711ca33310414f3e4ed93764b1c  Copy-SermonAtlas.ps1
