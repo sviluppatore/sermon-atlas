@@ -70,3 +70,35 @@ with sync_playwright() as pw:
     page.select_option("#custom","test excerpt")
     assert page.inner_text("article h3")=="Sample"
     assert not errors,errors
+    page.select_option("#custom","")
+    line="This sentence also appears in the captions."
+    upload("#files","Sunday.txt",line+"\nMissing paragraph")
+    upload("#files","Sunday.vtt","WEBVTT\n\n00:00:01.000 --> 00:00:03.000\n"+line)
+    page.click("#review")
+    page.once("dialog",lambda d:d.accept())
+    page.click("#pairs button:text('Group sources')")
+    page.fill("#q","Missing paragraph")
+    assert "1 of 3 sermons" in page.inner_text("#status")
+    page.click("article .link")
+    assert page.locator("#cue button",has_text="Matching caption").count()==1
+    assert "Matching caption" not in page.inner_text("#r1")
+    page.click("#cue button:text('Matching caption')")
+    assert "Sunday.vtt" in page.inner_text("#cue")
+    page.click("#close")
+    page.click("article summary")
+    page.click("button:text('Use for reading')")
+    page.fill("#q","")
+    assert page.evaluate("library.sermons.at(-1).sources[0].name")=="Sunday.vtt"
+    grouped=download("#backup")
+    page.fill("#q","Missing paragraph")
+    page.click("article summary")
+    page.once("dialog",lambda d:d.accept())
+    page.locator("button",has_text="Split").last.click()
+    assert "1 of 4 sermons" in page.inner_text("#status")
+    page.click("#review")
+    page.click("#pairs button:text('Keep separate')")
+    assert page.is_disabled("#review")
+    page.once("dialog",lambda d:d.accept())
+    upload("#restore","grouped.json",grouped)
+    assert download("#backup")==grouped
+    assert not errors,errors

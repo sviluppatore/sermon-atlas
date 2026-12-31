@@ -34,9 +34,10 @@ applyTheme()
 </script>
 <main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
-<div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button onclick="manage()">Manage selected tag</button></div>
+<div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button onclick="manage()">Manage selected tag</button></div>
 <p id=storage role=status>Opening library…</p><p><small>Backups and saved copies contain private transcript text. Store them securely.</small></p><nav id=tabs></nav><p id=status role=status></p><section id=out></section>
-<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. Each imported file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<dialog id=matches><button onclick="matches.close()">Close</button><h2>Possible matches</h2><p>Same-path changes stay separate. Check the original wording and tagged excerpts before grouping.</p><div id=pairs></div></dialog>
 <dialog id=editor><form id=editForm><h2>Edit sermon</h2><div id=editFields></div><button class=on>Save changes</button> <button type=button onclick="editor.close()">Cancel</button></form></dialog>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
 <script>/*MIT License
@@ -94,6 +95,125 @@ let b=m[2].toLowerCase().replace(/^psalms$/,'psalm'),key=(m[1]||'')+b[0].toUpper
 for(let k of m[4]?[key,key+':'+m[4]]:[key])if(!tags.has(k))tags.set(k,m.index)}
 for(let [k,v] of Object.entries(themes)){let m=body.match(new RegExp('\\b('+v+')\\b','i'));if(m)tags.set(k,m.index)}
 return {name,rows,offset,tags,body,lower:body.toLowerCase()}}
+// The first source is preferred. A query may need evidence from another source.
+let groups, suggestions
+function groupIndex(){
+ groups=new Map()
+ suggestions=[]
+ const seen=new Map()
+ db.forEach((d,i)=>{
+  if(!groups.has(d.s))groups.set(d.s,{ids:[],tags:new Set(),labels:allLabels(d.s)})
+  const g=groups.get(d.s)
+  g.ids.push(i)
+  for(const k of d.tags.keys())g.tags.add(k)
+  const stem=d.name.split('/').pop().replace(supported,'')
+  const date=d.s.meta.date||stem.match(/\d{4}[-_]\d\d[-_]\d\d/)?.[0]?.replaceAll('_','-')
+  const title=(d.s.meta.title||stem).toLowerCase().replace(/[\s_-]+/g,' ')
+  const signals=[['Same path · review changes',d.name],['Same wording',d.lower.trim()],['Similar title',title],['Same date',date]]
+  const matched=new Set()
+  for(const [reason,value] of signals){
+   if(!value)continue
+   const key=reason+'|'+value
+   const j=seen.get(key)
+   if(j!==undefined&&db[j].s!==d.s&&!matched.has(db[j].s)){
+    matched.add(db[j].s)
+    const pair=[db[j].f.id,d.f.id].sort().join(':')
+    if(!library.separate?.includes(pair))suggestions.push({j,i,reason,pair})
+   }
+   seen.set(key,i)
+  }
+ })
+ $('review').textContent='Review matches ('+suggestions.length+')'
+ $('review').disabled=!suggestions.length
+}
+function results(term,key,tag){
+ const ids=[]
+ for(const [s,g] of groups){
+  if(key&&!g.tags.has(key)||tag&&!g.labels.some(t=>t.toLowerCase()===tag))continue
+  let candidates=g.ids
+  if(term){
+   const text=candidates.filter(i=>db[i].lower.includes(term))
+   if(text.length)candidates=text
+   else if(!Object.values(s.meta).some(v=>v.toLowerCase().includes(term)))
+    candidates=candidates.filter(i=>db[i].name.toLowerCase().includes(term))
+  }
+  if(!candidates.length)continue
+  ids.push(candidates.find(i=>db[i].tags.has(key))??
+   candidates.find(i=>db[i].f.ranges.some(r=>r.tag.toLowerCase()===tag))??candidates[0])
+ }
+ return ids
+}
+function description(i){
+ const d=db[i]
+ return esc(d.name)+' · '+d.rows.length+' rows · '+d.f.id.slice(0,6)
+}
+function staleWarning(k){
+ const {f}=db[k]
+ if(!f.ranges.length||!db.some(d=>d.f!==f&&d.name===f.name&&d.lower!==db[k].lower))return ''
+ return '<p role="status">Check excerpt tags · A different version has the same path. Tags remain on their original rows.</p>'
+}
+function review(){
+ $('pairs').innerHTML=suggestions.map(({j,i,reason},n)=>
+  '<article><b>'+reason+'</b>'+[j,i].map(k=>'<p><button class=link onclick="readAt('+k+',0)">'+description(k)+'</button><br>'+esc(displayTitle(db[k]))+' · '+esc(metaText(db[k].s))+'</p>'+staleWarning(k)).join('')+
+  '<button onclick="groupSources('+j+','+i+')">Group sources</button> <button onclick="dismissPair('+n+')">Keep separate</button></article>').join('')
+ if(suggestions.length)$('matches').showModal()
+ else $('matches').close()
+}
+function dismissPair(n){
+ ;(library.separate??=[]).push(suggestions[n].pair)
+ changed()
+ review()
+}
+function groupSources(a,b){
+ const first=db[a].s,second=db[b]?.s
+ if(!second||first===second)return
+ const conflicts=Object.keys(fields).filter(k=>first.meta[k]&&second.meta[k]&&first.meta[k]!==second.meta[k])
+ const warning=conflicts.map(k=>fields[k]+' “'+first.meta[k]+'” replaces “'+second.meta[k]+'”').join('\n')
+ if(!confirm('Group '+first.sources.length+' + '+second.sources.length+' sources under '+displayTitle(db[a])+'? All texts and tags stay. The first sermon takes priority for conflicting fields.\n'+warning))return
+ for(const k of Object.keys(fields))if(second.meta[k]&&!first.meta[k])first.meta[k]=second.meta[k]
+ first.labels=labels([...first.labels,...second.labels].join(','))
+ first.sources.push(...second.sources)
+ library.sermons.splice(library.sermons.indexOf(second),1)
+ changed()
+ if($('matches').open)review()
+}
+function prefer(i){
+ const {s,f}=db[i]
+ s.sources=[f,...s.sources.filter(x=>x!==f)]
+ changed()
+}
+function splitSource(i){
+ const {s,f}=db[i]
+ if(!confirm('Make this source a separate sermon with a copy of the shared details and tags?'))return
+ s.sources=s.sources.filter(x=>x!==f)
+ library.sermons.push({...sermon(f),meta:{...s.meta},labels:[...s.labels]})
+ changed()
+}
+function sourceMenu(i){
+ const {s}=db[i],ids=groups.get(s).ids
+ return '<details onToggle="if(this.open)fillSources(this,'+i+')"><summary>Sources ('+ids.length+') · View or group</summary><div></div></details>'
+}
+function fillSources(node,i){
+ const {s}=db[i],ids=groups.get(s).ids
+ node.querySelector('div').innerHTML=ids.map((k,n)=>'<p><button class=link onclick="readAt('+k+',0)">'+description(k)+'</button> '+(db[k].f.raw!==undefined?'<button onclick="downloadFile(\'Original source.txt\',db['+k+'].f.raw,\'text/plain\')">Original text</button> ':'')+(n?'<button onclick="prefer('+k+')">Use for reading</button>':'Preferred')+(ids.length>1?' <button onclick="splitSource('+k+')">Split</button>':'')+'</p>').join('')+
+ '<select aria-label="Other sermon"><option value="">Choose another sermon</option>'+[...groups].filter(([other])=>other!==s).map(([other,g])=>'<option value="'+g.ids[0]+'">'+esc(displayTitle(db[g.ids[0]]))+' · '+description(g.ids[0])+'</option>').join('')+'</select> <button onclick="groupSources('+i+',Number(this.previousElementSibling.value||-1))">Group sources</button>'
+}
+// Offer only unique, verbatim whole-row matches. Never interpolate time.
+function timeLinks(i){
+ const {s,f}=db[i],lookup=new Map()
+ if(/\.vtt$/i.test(f.name))return lookup
+ const seen=new Set(),repeated=new Set()
+ for(const [,t] of f.rows){if(seen.has(t))repeated.add(t);seen.add(t)}
+ for(const k of groups.get(s).ids){
+  if(!/\.vtt$/i.test(db[k].name))continue
+  db[k].rows.forEach(([time,t],j)=>{
+   if(t.trim().length<24||repeated.has(t)||!seen.has(t))return
+   lookup.set(t,lookup.has(t)?'':' <button class=tag onclick="readAt('+k+','+j+')">Matching caption · '+time+'</button>')
+  })
+ }
+ return lookup
+}
+
 const fields={title:'Title',speaker:'Speaker',date:'Preaching date',series:'Series',service:'Service',passage:'Primary passage'}
 function labels(text){
  const unique=new Map()
@@ -165,7 +285,7 @@ function removeRange(i,j){
 }
 
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
-function source(name,rows){return {id:uid(),name,rows,ranges:[]}}
+function source(name,rows,raw){return {id:uid(),name,rows,ranges:[],raw}}
 function sermon(src){return {id:uid(),sources:[src],meta:{},labels:[]}}
 function validate(value){
  const ids=new Set()
@@ -190,6 +310,7 @@ function validate(value){
   check(Array.isArray(s.sources)&&s.sources.length)
   for(const f of s.sources){
    identify(f)
+   check(f.raw===undefined||typeof f.raw==="string")
    check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
    if(f.ranges===undefined)f.ranges=[]
    check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))
@@ -198,6 +319,10 @@ function validate(value){
     check((/\.vtt$/i.test(f.name)?/^\d+(?::\d\d){1,2}[.,]\d+$/:/^Line [1-9]\d*$/).test(row[0]))
    }
   }
+ }
+ if(value.separate!==undefined){
+  const sources=new Set(value.sermons.flatMap(s=>s.sources.map(f=>f.id)))
+  check(Array.isArray(value.separate)&&value.separate.every(x=>typeof x==='string'&&x.split(':').length===2&&x.split(':').every(id=>sources.has(id))))
  }
  return value
 }
@@ -238,14 +363,15 @@ $('restore').onchange=async e=>{
  finally{e.target.value=''}
 }
 
-let db=project(),keys=[],mode=0,limit=30,note=''
+let db=[],keys=[],mode=0,limit=30,note=''
 function init(){
 refreshLabels()
+groupIndex()
 keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
 $('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
 $('save').disabled=!db.length;render()}
 $('files').onchange=async e=>{
-let map=new Map(db.map(d=>[d.name,d])),bad=[],n=0,empty=0
+let incoming=[],bad=[],n=0,empty=0
 function add(name,raw){
  if(!supported.test(name))return bad.push(name)
  if(!raw.replace(/[\s\u200B\u2060]/g,'')){empty++;return}
@@ -256,14 +382,8 @@ function add(name,raw){
   }
   return bad.push(name)
  }
- let prev=map.get(name)
-if(prev){if(prev.f.ranges.length)return bad.push(name);prev.f.rows=rows}
-else{
- const f=source(name,rows)
- library.sermons.push(sermon(f))
- map.set(name,{f})
-}
-n++
+ incoming.push(source(name,rows,raw))
+ n++
 }
 for(let file of e.target.files)try{
 if(/\.zip$/i.test(file.name)){
@@ -274,6 +394,8 @@ for(let [name,bytes] of Object.entries(entries))add(name,new TextDecoder().decod
 }catch{bad.push(file.name)}
 note=n+' imported. '+(empty?'Ignored '+empty+' empty or captionless '+(empty===1?'file. ':'files. '):'')+(bad.length?'Skipped '+bad.join(', ')+'. ':'');e.target.value=''
 if(!n){render();return}
+for(const f of incoming)library.sermons.push(sermon(f))
+$('custom').value=''
 $('q').value='';mode=0;changed()}
 function pick(i){$('filter').value=keys[i];mode=0;render()}
 function chip(k){return '<button class="tag '+(themes[k]?'':'ref')+'" onclick="reader.close();pick('+keys.indexOf(k)+')">'+esc(k)+'</button>'}
@@ -282,30 +404,30 @@ function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
 $('tabs').innerHTML=['Library','Scripture map','Themes'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="q.value=custom.value=filter.value=note=\'\';render()">Clear filters</button>'
-let ids=db.map((d,i)=>i).filter(i=>(!$('custom').value||allLabels(db[i].s).some(t=>t.toLowerCase()===$('custom').value))&&(!key||db[i].tags.has(key))&&(db[i].lower.includes(term)||[db[i].name,...Object.values(db[i].s.meta)].join(' ').toLowerCase().includes(term)))
-$('status').textContent=note+(db.length?ids.length+' of '+db.length+' transcripts':'')
+let ids=results(term,key,$('custom').value)
+$('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode){
 let totals=new Map()
-for(let i of ids)for(let k of db[i].tags.keys())if(!!themes[k]===(mode===2))totals.set(k,(totals.get(k)||0)+1)
+for(let i of ids)for(let k of groups.get(db[i].s).tags)if(!!themes[k]===(mode===2))totals.set(k,(totals.get(k)||0)+1)
 let list=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{numeric:true}));count=list.length
-if(count)html='<p>Transcripts mentioning each '+(mode===2?'theme by keyword':'chapter or verse')+'. Select one to see the evidence.</p><div class=grid>'+list.slice(0,limit).map(([k,n])=>'<article><button class=link onclick="pick('+keys.indexOf(k)+')">'+esc(k)+'</button> · '+n+' / '+ids.length+'<meter value="'+n+'" max="'+ids.length+'"></meter></article>').join('')+'</div>'
+if(count)html='<p>Sermons mentioning each '+(mode===2?'theme by keyword':'chapter or verse')+'. Select one to see the evidence.</p><div class=grid>'+list.slice(0,limit).map(([k,n])=>'<article><button class=link onclick="pick('+keys.indexOf(k)+')">'+esc(k)+'</button> · '+n+' / '+ids.length+'<meter value="'+n+'" max="'+ids.length+'"></meter></article>').join('')+'</div>'
 }else for(let i of ids.slice(0,limit)){
-let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)??d.offset[range?.start??0],r=rowAt(d,pos),tags=[...d.tags.keys()]
-html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><button class=tag onclick="edit('+i+')">Edit sermon</button><p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
+let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)??d.offset[range?.start??0],r=rowAt(d,pos),tags=[...groups.get(d.s).tags]
+html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><button class=tag onclick="edit('+i+')">Edit sermon</button>'+sourceMenu(i)+'<p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
 }
 $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filters.</p>')+(count>limit?'<button onclick="limit+=30;render(true)">Show more</button>':'')}
 function readAt(i,r){
-let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[]
+let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[],times=timeLinks(i)
 if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
-$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j===r||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+'</p>').join('')
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+staleWarning(i)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j===r||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
 $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
-for(const id of ['editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
+for(const id of ['pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
 // One record per app location. Compare revisions inside the write transaction.
 let storage, revision=null, pending=Promise.resolve(), unsaved=false

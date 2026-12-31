@@ -1,5 +1,5 @@
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
-function source(name,rows){return {id:uid(),name,rows,ranges:[]}}
+function source(name,rows,raw){return {id:uid(),name,rows,ranges:[],raw}}
 function sermon(src){return {id:uid(),sources:[src],meta:{},labels:[]}}
 function validate(value){
  const ids=new Set()
@@ -24,6 +24,7 @@ function validate(value){
   check(Array.isArray(s.sources)&&s.sources.length)
   for(const f of s.sources){
    identify(f)
+   check(f.raw===undefined||typeof f.raw==="string")
    check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
    if(f.ranges===undefined)f.ranges=[]
    check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))
@@ -32,6 +33,10 @@ function validate(value){
     check((/\.vtt$/i.test(f.name)?/^\d+(?::\d\d){1,2}[.,]\d+$/:/^Line [1-9]\d*$/).test(row[0]))
    }
   }
+ }
+ if(value.separate!==undefined){
+  const sources=new Set(value.sermons.flatMap(s=>s.sources.map(f=>f.id)))
+  check(Array.isArray(value.separate)&&value.separate.every(x=>typeof x==='string'&&x.split(':').length===2&&x.split(':').every(id=>sources.has(id))))
  }
  return value
 }
