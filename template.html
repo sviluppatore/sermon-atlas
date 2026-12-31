@@ -120,13 +120,13 @@ function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
 function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
-$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
+$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook','Research'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
 let ids=refine(results(term,key,$('custom').value))
 $('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode>=3){
- $('out').innerHTML=[timeline,heatmap,connections,notebook][mode-3](ids)
+ $('out').innerHTML=[timeline,heatmap,connections,notebook,researchPanel][mode-3](ids)
  return
 }
 else if(mode){

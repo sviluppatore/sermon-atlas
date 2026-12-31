@@ -69,3 +69,23 @@ with sync_playwright() as pw:
     p.click('text=Notebook')
     assert 'PRIVATE' in p.inner_text('#out')
     assert not errors,errors
+    p.click('#tabs button:text("Research")')
+    p.fill('#question','Where did I connect forgiveness with reconciliation?')
+    p.click('text=Find evidence')
+    assert '1 sermon contains' in p.inner_text('#answers')
+    p.click('#answers .link')
+    assert 'Forgive one another and make peace.' in p.inner_text('#cue')
+    p.click('#close')
+    p.fill('#question','When did I last preach on grace?')
+    p.click('text=Find evidence')
+    assert '2024-05-01' in p.inner_text('#answers h3:first-child >> nth=0')
+    p.fill('#question','Where did I mention butterflies?')
+    p.click('text=Find evidence')
+    assert 'Insufficient evidence' in p.inner_text('#answers')
+    p.fill('#question','mountains')
+    p.click('text=Suggest illustrations')
+    assert 'I remember' in p.inner_text('#answers blockquote')
+    p.click('text=Save as illustration')
+    assert p.input_value('#kind')=='Illustration'
+    assert not errors,errors
+    print("Exploration and research checks passed")
