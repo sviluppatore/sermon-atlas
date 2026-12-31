@@ -1,0 +1,67 @@
+const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
+function source(name,rows){return {id:uid(),name,rows}}
+function sermon(src){return {id:uid(),sources:[src]}}
+function validate(value){
+ const ids=new Set()
+ function check(ok){if(!ok)throw Error('Invalid or unsupported library')}
+ function identify(item){
+  check(typeof item.id==='string'&&/^[a-z0-9-]{1,64}$/i.test(item.id)&&!ids.has(item.id))
+  ids.add(item.id)
+ }
+ if(Array.isArray(value)){
+  value={version:1,sermons:value.map(pair=>{
+   check(Array.isArray(pair)&&pair.length===2)
+   return sermon(source(...pair))
+  })}
+ }
+ check(value.version===1&&Array.isArray(value.sermons))
+ for(const s of value.sermons){
+  identify(s)
+  check(Array.isArray(s.sources)&&s.sources.length)
+  for(const f of s.sources){
+   identify(f)
+   check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
+   for(const row of f.rows){
+    check(Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==='string'&&v.trim()))
+    check((/\.vtt$/i.test(f.name)?/^\d+(?::\d\d){1,2}[.,]\d+$/:/^Line [1-9]\d*$/).test(row[0]))
+   }
+  }
+ }
+ return value
+}
+let library=validate(JSON.parse($('data').textContent))
+function project(){
+ return library.sermons.flatMap(s=>s.sources.map(f=>({...index([f.name,f.rows]),s,f})))
+}
+function changed(){
+ db=project()
+ note=note||''
+ init()
+}
+function downloadFile(name,text,type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([text],{type}))
+ a.download=name
+ a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+$('backup').onclick=()=>downloadFile('Sermon Atlas backup.json',JSON.stringify(library),'application/json')
+$('restore').onchange=async e=>{
+ try{
+  const file=e.target.files[0]
+  let raw=await file.text()
+  if(/\.html?$/i.test(file.name)){
+   // Extract only serialized JSON. Never load the supplied document.
+   raw=raw.match(/<script\b(?=[^>]*\bid=["']?data\b)(?=[^>]*application\/json)[^>]*>([\s\S]*?)<\/script>/i)?.[1]
+  }
+  const incoming=validate(JSON.parse(raw))
+  const count=incoming.sermons.reduce((n,s)=>n+s.sources.length,0)
+  if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources)? This replaces all '+library.sermons.length+' current sermons. Cancel to back up first.'))return
+  library=incoming
+  note='Restored library. '
+  $('q').value=''
+  mode=0
+  changed()
+ }catch{ $('status').textContent='Cannot restore this file. Choose a valid Atlas backup or saved HTML copy.' }
+ finally{e.target.value=''}
+}
