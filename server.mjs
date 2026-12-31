@@ -68,7 +68,7 @@ function shared(input,old){
 const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
- res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
+ res.setHeader('Content-Security-Policy',"default-src 'self'; img-src 'self' data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const send=(code,value={})=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(value))}
  // The SSO service listens only on a protected Unix socket. Nginx replaces
  // incoming headers with the identity supplied by SSOwat.

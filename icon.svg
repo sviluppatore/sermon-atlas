@@ -1,1 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512"><rect width="512" height="512" fill="#153d36"/><path d="M100 180 Q175 166 240 210 V387 Q172 344 100 355Z M412 180 Q337 166 272 210 V387 Q340 344 412 355Z" fill="#f7f5ef"/><path d="M256 90V173 M222 121H290" stroke="#f2ca87" stroke-width="19" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1260 1260" width="1260" height="1260">
+<title>Sermon Atlas</title>
+<defs>
+ <g id="page">
+  <path fill="#0b3e35" d="M631 495Q428 313 190 407Q171 414 171 432L164 484Q94 503 91 532L38 1040Q34 1070 64 1070H370Q535 1070 580 1127Q590 1140 610 1140H631Z"/>
+  <path fill="#ffefcf" d="M202 438Q400 358 540 479L612 1035Q428 809 150 949Z"/>
+  <path fill="#ffefcf" d="M82 1029Q340 839 603 1070Q406 950 82 1029Z"/>
+ </g>
+</defs>
+<use href="#page"/><use href="#page" transform="translate(1260 0) scale(-1 1)"/>
+<path fill="#0b3e35" d="M630 51L725 471 1016 560 709 632 630 1139 551 632 244 560 535 471Z"/>
+<path fill="#f2b14a" d="M630 164L692 496 936 557 680 603 630 1096 580 603 324 557 568 496Z"/>
+</svg>

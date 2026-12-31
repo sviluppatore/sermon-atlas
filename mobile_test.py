@@ -27,6 +27,7 @@ with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
             p.evaluate("navigator.serviceWorker.ready.then(()=>true)")
             p.click('#syncPanel summary')
             assert p.evaluate('document.documentElement.scrollWidth<=innerWidth')
+            assert p.eval_on_selector("header img","img=>img.complete && img.naturalWidth===128")
             return p
         def sync(p,key):
             p.fill('#accessKey',key)
