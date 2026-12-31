@@ -7,12 +7,16 @@
 .dark :is(article,dialog,input,select,button#close){background:#1c2c29;border-color:#49615b}
 .dark :is(small,#status,input::placeholder){color:#b6cdc4}
 .dark #welcome{background:linear-gradient(110deg,#203e36,#393427)}
+.dark :where(main,dialog) :where(button){background:#29433e;color:#f1f8f5;border-color:#66887e}
+.dark :where(main,dialog) button.on{background:#256550;color:white}
+.dark button:disabled{opacity:1;background:#22332f;color:#b4c8c1;border-color:#526a63}
+.dark button:focus-visible{outline:3px solid #f2ca87;outline-offset:3px}
 .dark .tag{background:#294c42}
 .dark .ref{background:#59452c}
 .dark .link{color:#9ae5c8}
 .dark :is(mark,.focus){background:#644d24;color:#fff4ce}
 .dark .focus small{color:#ffe2a2}
-.dark :is(nav button.on,main button:hover,dialog button:hover,#close:hover){background:#387462;color:white}
+.dark :is(nav button.on,main button:enabled:hover,dialog button:enabled:hover,#close:hover){background:#387462;color:white}
 #editFields{display:grid;gap:14px;margin:20px 0}#editFields input{display:block;width:100%}input[type=number]{width:95px}
 .heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:6px;margin:20px 0}.heat button{color:inherit;text-align:left}.heat b{float:right}.period,#advanced{border-bottom:1px solid #849e9455;padding:16px 0}.period summary{font:24px Georgia}#advanced .row{margin:12px 0}#advanced input{max-width:100%}#advanced label{max-width:100%}
 .edge{display:grid;grid-template-columns:1fr minmax(150px,30%) 1fr;align-items:center;margin:14px 0;text-align:center;background:linear-gradient(#86a698,#86a698) center/100% 2px no-repeat}.edge span{padding:7px;background:#23594f;color:white;border-radius:20px;font-size:14px}.dark .endpoint,.dark textarea{background:#1c2c29;color:inherit}.endpoint:hover small{color:inherit}textarea{width:100%;margin:12px 0;padding:12px;border-radius:8px;font:inherit}blockquote{margin:14px 0;padding-left:16px;border-left:3px solid #76ab94;white-space:pre-wrap}#writing{margin:15px 0}#entryForm{padding:14px 0}
