@@ -33,7 +33,7 @@ function researchPanel(){
 function windowsFor(ids){
  const docs=[]
  for(const i of ids)for(const k of groups.get(db[i].s).ids){
-  const rows=db[k].rows
+  const rows=db[k].cleaned
   for(let start=0;start<rows.length;){
    if(db[k].hidden.has(start)){start++;continue}
    let end=start,text=rows[start][1]

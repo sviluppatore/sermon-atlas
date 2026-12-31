@@ -87,7 +87,7 @@ applyTheme()
 const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const themes={Prayer:'pray(?:s|er|ers|ed|ing)?',Grace:'grace|gracious',Faith:'faith|faithful|faithfulness',Forgiveness:'forgiv(?:e|en|eness|ing)|forgave',Hope:'hope|hoping',Love:'love|loved|loving',Mercy:'mercy|merciful',Discipleship:'disciples?|discipleship',Resurrection:'resurrection|risen',Salvation:'salvation|saved',Repentance:'repent|repentance|repented',Worship:'worship|worshipping',Justice:'justice|injustice',Peace:'peace|peaceful',Generosity:'generous|generosity',Baptism:'baptism|baptized',Suffering:'suffer(?:ing|ed|s)?',Joy:'joy|joyful'}
 const books='Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth Samuel Kings Chronicles Ezra Nehemiah Esther Job Psalms? Proverbs Ecclesiastes Song_of_Solomon Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John Acts Romans Corinthians Galatians Ephesians Philippians Colossians Thessalonians Timothy Titus Philemon Hebrews James Peter Jude Revelation'.split(' ').join('|').replaceAll('_',' ')
-const refs=new RegExp('\\b([123] )?('+books+') (?:chapter )?(\\d{1,3})(?:(?: *: *|,? +verses? +)(\\d{1,3}))?\\b','gi')
+const refs=new RegExp('\\b([123] )?('+books+') (?:chapter (?:number )?)?(\\d{1,3})(?:(?: *: *|,? +(?:and +)?verses? +)(\\d{1,3}))?\\b','gi')
 const supported=/\.(vtt|txt|md|markdown)$/i
 function parse(name,raw){
 if(!supported.test(name))return []
@@ -194,9 +194,9 @@ $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filt
 function readAt(i,r,end=r,original=false){
 let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[],times=timeLinks(i)
 original=original||d.hidden.has(r)||d.hidden.has(end)||d.rows.slice(r,end+1).some((_,n)=>d.hidden.has(r+n))
-let toggle=d.hidden.size?'<button onclick="readAt('+i+','+r+','+end+','+!original+')">'+(original?'Show cleaned text':'Show original · '+d.hidden.size+' hidden')+'</button>':''
+let toggle=d.hidden.size||d.cuts.length?'<button onclick="readAt('+i+','+r+','+end+','+!original+')">'+(original?'Show cleaned text':'Show original · '+d.hidden.size+' hidden')+'</button>':''
 if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
-$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+toggle+staleWarning(i)+clipTools(i,r,end)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>!original&&d.hidden.has(j)?'':'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+(d.hidden.has(j)?' · Hidden':'')+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+toggle+staleWarning(i)+clipTools(i,r,end)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+(original?d.rows:d.cleaned).map(([time,t],j)=>!original&&d.hidden.has(j)?'':'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+(d.hidden.has(j)?' · Hidden':'')+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
 $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{

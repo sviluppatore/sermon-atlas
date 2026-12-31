@@ -26,7 +26,7 @@ function newOutline(i){
   const first=d.rows.findIndex((_,j)=>!d.hidden.has(j))
   if(first<0)return alert('All rows are hidden. Review cleanup or start a blank outline.')
   const markers=[]
-  d.rows.forEach(([time,text],start)=>{
+  d.cleaned.forEach(([time,text],start)=>{
    if(d.hidden.has(start))return
    const match=text.match(/^\s*(?:#{1,6}\s+(.+)|((?:point (?:one|two|three|\d+)|introduction|conclusion|application|firstly|secondly|thirdly|finally)\b.*))$/i)
    if(match)markers.push({start,heading:(match[1]||match[2]).slice(0,100)})
@@ -34,7 +34,7 @@ function newOutline(i){
   if(markers.length){
    if(markers[0].start!==first)markers.unshift({start:first,heading:'Opening'})
    parts=markers.map(({start,heading})=>({...outlinePart(heading),clips:[{source:d.f.id,start,end:start}]}))
-  }else parts[0].clips.push({source:d.f.id,start:first,end:first})
+  }else if(d.cleaned[first]===d.rows[first])parts[0].clips.push({source:d.f.id,start:first,end:first})
  }
  const list=library.outlines??=[]
  outlineIndex=list.push({id:uid(),title:d?displayTitle(d):'',passage:d?.s.meta.passage||'',idea:'',parts})-1

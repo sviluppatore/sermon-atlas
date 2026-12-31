@@ -2,7 +2,7 @@ packaging_format = 2
 id = "sermonatlas"
 name = "Sermon Atlas"
 description.en = "Explore sermon transcripts, trace Scripture references and prepare private preaching outlines"
-version = "1.0.0~ynh4"
+version = "1.0.0~ynh5"
 maintainers = []
 
 [upstream]

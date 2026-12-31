@@ -70,3 +70,26 @@ with sync_playwright() as pw:
     }""")
     assert not errors,errors
     print('Coverage, cleanup, review, references and persistence passed')
+    page.evaluate("""()=>{
+      const text=['# Session','## Full Transcription','### [00:00 – 05:00]',
+       'Psalm 123 lyrics. Open your Bibles to Romans chapter number 8 and verse 15. A sermon.',
+       '### [05:00 – 10:00]',
+       'We finish with a prayer for the whole community and all our neighbors today. Let’s stand as we close. Psalm 99']
+      library.sermons=[sermon(source('service.md',parse('service.md',text.join('\\n'))))]
+      changed()
+      reviewSource(0)
+    }""")
+    assert page.evaluate("db[0].tags.has('Romans 8:15') && !db[0].body.includes('Psalm') && db[0].cuts.length===2")
+    page.fill('#trimRow','4')
+    page.fill('#trimFrom','Romans')
+    page.fill('#trimTo','15.')
+    page.click('text=Apply to original row')
+    assert page.evaluate("""()=>{
+      const {archive,personal}=separateLibrary()
+      const f=validate(combine(structuredClone(archive),personal)).sermons[0].sources[0]
+      return !archive.sermons[0].sources[0].cuts && cleanIndex(f).cleaned[3][1]==='Romans chapter number 8 and verse 15.'
+    }""")
+    page.click('text=Keep everything')
+    assert page.evaluate("db[0].body.includes('Psalm 123') && db[0].body.includes('Psalm 99')")
+    assert not errors,errors
+    print('Timed Markdown and private paragraph edits passed')

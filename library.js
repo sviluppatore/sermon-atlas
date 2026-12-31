@@ -34,6 +34,16 @@ function validate(value){
      last=range[1]
     }
    }
+   if(f.cuts!==undefined){
+    check(Array.isArray(f.excluded)&&Array.isArray(f.cuts))
+    const seen=new Set()
+    for(const cut of f.cuts){
+     check(Array.isArray(cut)&&cut.length===3&&cut.every(Number.isInteger))
+     const [j,a,b]=cut
+     check(!seen.has(j)&&j>=0&&j<f.rows.length&&a>=0&&a<b&&b<=f.rows[j][1].length)
+     seen.add(j)
+    }
+   }
    checkAnnotations(f,check)
    if(f.ranges===undefined)f.ranges=[]
    check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))

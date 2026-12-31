@@ -78,3 +78,9 @@ Coverage opens on **All references**. Primary passages, Scripture-shaped custom 
 Open Cleanup from the navigation or a sermon card. Inspect original rows, set the first and last rows and choose **Keep only this range** to isolate the message. Hide or restore individual ranges, keep everything, reset to automatic or download the cleaned TXT. Manual decisions are private and persist in backups and account sync. Cleanup retains all original rows, existing citations, personal annotations and explicit tags. Shared data and backups still include the original service content. Use the cleaned TXT if you want a separate text file containing only included rows.
 
 Run `python3 cleanup_test.py` for the Romans 8 and cleanup regression cases.
+
+### Timed Markdown cleanup
+
+For Markdown with a Full Transcription heading and timed sections, Cleanup estimates sermon boundaries from spoken transitions and some common refrains. Review the first and last included rows, especially for special services or music within the message. When no opening is recognized, the spoken sections stay available for review. Use Adjust a paragraph to keep text between exact phrases in an original row. Keep everything disables automatic cuts for that source. Reset to automatic reapplies detection. Search and cleaned TXT use the selection. Saved citations still refer to original rows.
+
+Coverage counts distinct sermons. All references combines detected mentions, Scripture tags and primary passages. A mention alone does not establish that a passage was the main text.
