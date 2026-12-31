@@ -1,0 +1,15 @@
+services:
+  atlas:
+    build: .
+    restart: unless-stopped
+    environment:
+      ATLAS_ORIGIN: ${ATLAS_ORIGIN:?Set the external HTTPS origin}
+    ports:
+      - "${ATLAS_BIND:-127.0.0.1}:8787:8080"
+    volumes:
+      - archive:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+volumes:
+  archive:

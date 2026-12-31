@@ -7,3 +7,6 @@ Sermon Atlas*.json
 Private citation reviews*.json
 
 Sermon outline*.md
+
+.env
+*.sqlite*
