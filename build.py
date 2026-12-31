@@ -3,7 +3,7 @@ from pathlib import Path
 
 vendor = Path('vendor/fflate')
 lib = '/*' + (vendor / 'LICENSE').read_text() + '*/\n' + (vendor / 'umd/index.js').read_text()
-modules = '\n'.join(Path(name).read_text() for name in ('sources.js', 'edits.js', 'library.js'))
+modules = '\n'.join(Path(name).read_text() for name in ('explore.js', 'sources.js', 'edits.js', 'library.js'))
 html = (Path('template.html').read_text()
         .replace('/*LIBRARY*/', modules)
         .replace('/*STORAGE*/', Path('storage.js').read_text())

@@ -14,6 +14,7 @@
 .dark .focus small{color:#ffe2a2}
 .dark :is(nav button.on,main button:hover,dialog button:hover,#close:hover){background:#387462;color:white}
 #editFields{display:grid;gap:14px;margin:20px 0}#editFields input{display:block;width:100%}input[type=number]{width:95px}
+.heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:6px;margin:20px 0}.heat button{color:inherit;text-align:left}.heat b{float:right}.period,#advanced{border-bottom:1px solid #849e9455;padding:16px 0}.period summary{font:24px Georgia}#advanced .row{margin:12px 0}#advanced input{max-width:100%}#advanced label{max-width:100%}
 </style>
 <header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
 <script>
@@ -35,6 +36,7 @@ applyTheme()
 <main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button onclick="manage()">Manage selected tag</button></div>
+<details id=advanced oninput="render()"><summary>More filters · dates, speaker, series and primary passage</summary><div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
 <p id=storage role=status>Opening library…</p><p><small>Backups and saved copies contain private transcript text. Store them securely.</small></p><nav id=tabs></nav><p id=status role=status></p><section id=out></section>
 <details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
 <dialog id=matches><button onclick="this.closest('dialog').close()">Close</button><h2>Possible matches</h2><p>Same-path changes stay separate. Check the original wording and tagged excerpts before grouping.</p><div id=pairs></div></dialog>
@@ -95,6 +97,95 @@ let b=m[2].toLowerCase().replace(/^psalms$/,'psalm'),key=(m[1]||'')+b[0].toUpper
 for(let k of m[4]?[key,key+':'+m[4]]:[key])if(!tags.has(k))tags.set(k,m.index)}
 for(let [k,v] of Object.entries(themes)){let m=body.match(new RegExp('\\b('+v+')\\b','i'));if(m)tags.set(k,m.index)}
 return {name,rows,offset,tags,body,lower:body.toLowerCase()}}
+const canon='Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth 1_Samuel 2_Samuel 1_Kings 2_Kings 1_Chronicles 2_Chronicles Ezra Nehemiah Esther Job Psalm Proverbs Ecclesiastes Song_of_Solomon Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John Acts Romans 1_Corinthians 2_Corinthians Galatians Ephesians Philippians Colossians 1_Thessalonians 2_Thessalonians 1_Timothy 2_Timothy Titus Philemon Hebrews James 1_Peter 2_Peter 1_John 2_John 3_John Jude Revelation'.split(' ').map(x=>x.replaceAll('_',' '))
+const chapters=[50,40,27,36,34,24,21,4,31,24,22,25,29,36,10,13,10,42,150,31,12,8,66,52,5,48,12,14,3,9,1,4,7,3,3,3,2,14,4,28,16,24,21,28,16,16,13,6,6,4,4,5,3,6,4,3,1,13,5,5,3,5,1,1,1,22]
+const normalize=x=>x.toLowerCase().replace(/\bpsalms\b/g,'psalm').replace(/\s+chapter\s+/g,' ').trim()
+function primaryKeys(s){
+ const text=normalize(s.meta.passage||''),set=new Set()
+ for(const m of text.matchAll(refs)){
+  const book=normalize((m[1]||'')+m[2])
+  set.add(book)
+  set.add(book+' '+m[3])
+  if(m[4])set.add(book+' '+m[3]+':'+m[4])
+  else{
+   const end=Number(text.slice(m.index+m[0].length).match(/^\s*[-–]\s*(\d{1,3})/)?.[1])
+   for(let n=Number(m[3])+1;n<=Math.min(end,150);n++)set.add(book+' '+n)
+  }
+ }
+ if(text)set.add(text)
+ return set
+}
+function fillOptions(id,values,placeholder){
+ const el=$(id),old=el.value
+ el.innerHTML='<option value="">'+placeholder+'</option>'+values.map(v=>'<option>'+esc(v)+'</option>').join('')
+ if(values.includes(old))el.value=old
+}
+function setupExplore(){
+ for(const k of ['speaker','series','service'])fillOptions(k,[...new Set(library.sermons.map(s=>s.meta[k]).filter(Boolean))].sort(),'Any '+k)
+ for(const [s,g] of groups){
+  g.primary=primaryKeys(s)
+  g.mentions=new Set()
+  for(const k of g.tags)if(!themes[k]){
+   g.mentions.add(normalize(k))
+   g.mentions.add(normalize(k.replace(/ \d+(:\d+)?$/,'')))
+  }
+ }
+}
+function refine(ids){
+ const passage=normalize($('primary').value),start=$('fromDate').value,end=$('toDate').value
+ return ids.filter(i=>{
+  const {s}=db[i],m=s.meta
+  return ['speaker','series','service'].every(k=>!$(k).value||m[k]===$(k).value)&&
+   (!passage||groups.get(s).primary.has(passage))&&
+   (!start||m.date>=start)&&(!end||m.date&&m.date<=end)
+ })
+}
+function clearFilters(){
+ for(const el of document.querySelectorAll('#advanced input,#advanced select,#q,#filter,#custom'))el.value=''
+ note=''
+ render()
+}
+function timeline(ids){
+ const sorted=ids.slice().sort((a,b)=>(db[b].s.meta.date||'').localeCompare(db[a].s.meta.date||''))
+ const years=new Map()
+ for(const i of sorted){
+  const year=db[i].s.meta.date?.slice(0,4)||'Undated'
+  if(!years.has(year))years.set(year,[])
+  years.get(year).push(i)
+ }
+ return '<h2>Preaching timeline</h2><p>Newest first · Date filters exclude undated sermons.</p>'+[...years].map(([year,list])=>
+  '<details open class=period><summary>'+esc(year)+' · '+list.length+'</summary>'+list.map(i=>'<p>'+esc(db[i].s.meta.date||'Undated')+' &nbsp; <button class=link onclick="openResult('+i+')">'+esc(displayTitle(db[i]))+'</button> · '+esc(metaText(db[i].s))+'</p>').join('')+'</details>').join('')
+}
+function openResult(i){
+ const d=db[i],term=$('q').value.toLowerCase().trim()
+ const p=term?d.lower.indexOf(term):-1
+ readAt(i,rowAt(d,p>=0?p:d.tags.get($('filter').value)||0))
+}
+let coverageKind='primary',bookIndex=-1,chapterIndex=0
+function heatmap(ids){
+ const field=coverageKind
+ const records=ids.map(i=>groups.get(db[i].s)[field])
+ const cells=bookIndex<0?canon:Array.from({length:chapters[bookIndex]},(_,n)=>canon[bookIndex]+' '+(n+1))
+ const counts=cells.map(name=>records.filter(set=>set.has(normalize(name))).length)
+ const peak=Math.max(1,...counts)
+ const missing=records.filter(set=>!canon.some(b=>set.has(normalize(b)))).length
+ const target=bookIndex<0?'':canon[bookIndex]+(chapterIndex?' '+chapterIndex:'')
+ let html='<h2>Bible coverage</h2><div class=row>'+['primary','mentions'].map((k,j)=>'<button class="'+(field===k?'on':'')+'" onclick="coverageKind=\''+k+'\';render()">'+['Primary passages','Detected mentions'][j]+'</button>').join('')+'</div>'+
+ '<p>66-book Protestant canon · '+missing+' filtered sermons without a recognized book in this view. Counts cover imported sermons only. A zero may reflect missing transcripts or unrecognized references.</p>'
+ if(target)html+='<p><button class=link onclick="bookIndex=-1;render()">All books</button> / '+target+'</p>'
+ html+='<div class=heat>'+cells.map((name,j)=>'<button style="background-color:rgba(56,151,120,'+(counts[j]?0.14+0.45*counts[j]/peak:0)+')" onclick="'+(bookIndex<0?'bookIndex='+j+';chapterIndex=0':'chapterIndex='+(j+1))+';render()">'+name+' <b>'+counts[j]+'</b></button>').join('')+'</div>'
+ if(target){
+  const hits=ids.filter((i,n)=>records[n].has(normalize(target)))
+  html+='<h3>'+target+' · '+hits.length+' sermons</h3>'+hits.map(i=>{
+   const s=db[i].s
+   const k=groups.get(s).ids.find(k=>[...db[k].tags.keys()].some(x=>normalize(x)===normalize(target)||normalize(x).startsWith(normalize(target)+' ')))
+   const tag=k===undefined?null:[...db[k].tags.keys()].find(x=>normalize(x)===normalize(target)||normalize(x).startsWith(normalize(target)+' '))
+   return '<p><button class=link onclick="readAt('+(k??i)+','+(tag?rowAt(db[k],db[k].tags.get(tag)):0)+')">'+esc(displayTitle(db[i]))+'</button> · '+esc(s.meta.date||'Undated')+' · '+(tag?esc(tag):'Metadata only · opens beginning')+'</p>'
+  }).join('')
+ }
+ return html
+}
+
 // The first source is preferred. A query may need evidence from another source.
 let groups, suggestions
 function groupIndex(){
@@ -367,6 +458,7 @@ let db=[],keys=[],mode=0,limit=30,note=''
 function init(){
 refreshLabels()
 groupIndex()
+setupExplore()
 keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
 $('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
 $('save').disabled=!db.length;render()}
@@ -403,11 +495,15 @@ function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
 function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
-$('tabs').innerHTML=['Library','Scripture map','Themes'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="q.value=custom.value=filter.value=note=\'\';render()">Clear filters</button>'
-let ids=results(term,key,$('custom').value)
+$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
+let ids=refine(results(term,key,$('custom').value))
 $('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
+else if(mode>=3){
+ $('out').innerHTML=mode===3?timeline(ids):heatmap(ids)
+ return
+}
 else if(mode){
 let totals=new Map()
 for(let i of ids)for(let k of groups.get(db[i].s).tags)if(!!themes[k]===(mode===2))totals.set(k,(totals.get(k)||0)+1)
@@ -427,7 +523,7 @@ $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
-for(const id of ['pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
+for(const id of ['speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
 // One record per app location. Compare revisions inside the write transaction.
 let storage, revision=null, pending=Promise.resolve(), unsaved=false
