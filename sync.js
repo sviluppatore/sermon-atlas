@@ -1,6 +1,27 @@
 // Optional same-origin sync. The key is kept only in this tab.
 let syncBase=null,sessionKey='',syncBusy=false
 const hosted=!!document.querySelector('meta[name=atlas-hosted]')&&isSecureContext&&/^https?:$/.test(location.protocol)
+const yuno=document.querySelector('meta[name=atlas-hosted]')?.content==='yunohost'
+let portalUser=''
+async function identifySession(){
+ if(!hosted)throw Error('HTTPS required')
+ const remember=$('trustDevice')
+ let name
+ if(navigator.onLine){
+  const res=await fetch('/api/session',{cache:'no-store',redirect:'error'})
+  if(!res.ok)throw Error('Sign in again')
+  name=(await res.json()).account
+  if(localStorage.getItem('atlas.offline')!==name)localStorage.removeItem('atlas.offline')
+ }else name=localStorage.getItem('atlas.offline')
+ if(!name||!/^[a-zA-Z0-9_.-]{1,128}$/.test(name))throw Error('Session unavailable')
+ portalUser=name
+ remember.checked=localStorage.getItem('atlas.offline')===name
+ remember.onchange=()=>{
+  if(remember.checked&&confirm('Anyone using this browser profile offline could read your saved library. Enable only on your personal device.'))localStorage.setItem('atlas.offline',name)
+  else{remember.checked=false;localStorage.removeItem('atlas.offline')}
+ }
+ syncMessage('YunoHost · '+name)
+}
 function syncMessage(text){$('syncMessage').textContent=text}
 function separateLibrary(){
  const personal={files:[],outlines:drafts(),separate:library.separate||[]}
@@ -40,9 +61,10 @@ async function digest(doc){
 async function requestLibrary(key,data){
  const res=await fetch('/api/library',{
   method:data?'PUT':'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000),
-  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  headers:{...(yuno?{'X-Atlas-Session':portalUser}:{Authorization:'Bearer '+key}),'Content-Type':'application/json'},
   body:data?JSON.stringify(data):undefined
  })
+ if(yuno&&[401,403].includes(res.status))throw Error('Sign in to YunoHost again and reload this page.')
  if(!res.ok)throw Error(({401:'Check your access key.',409:'The archive changed during sync. Try again.',413:'Library exceeds the upload limit.',422:'Archive update refused. Existing source text must be preserved.'})[res.status]||'Check the server and HTTPS proxy.')
  return res.json()
 }
@@ -54,7 +76,7 @@ function disconnect(){
 }
 async function syncNow(auto=false){
  if(syncBusy||!hosted)return
- const key=$('accessKey').value.trim()||sessionKey
+ const key=yuno?portalUser:$('accessKey').value.trim()||sessionKey
  if(!key){syncMessage('Enter the key issued by the church administrator.');return}
  if(saveTimer)persist()
  await pending
@@ -64,6 +86,7 @@ async function syncNow(auto=false){
  const before=revision
  try{
   const remote=await requestLibrary(key)
+  if(yuno&&remote.account!==portalUser)throw Error('YunoHost user changed. Reload this page.')
   if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work in progress. Sync again when finished.')
   if(syncBase&&syncBase.account!==remote.account)throw Error('This browser is linked to another account. Use a separate browser profile.')
   const local=separateLibrary()
@@ -121,7 +144,12 @@ async function syncNow(auto=false){
 }
 if(hosted){
  $('syncPanel').hidden=false
+ if(yuno){
+  $('accessKey').hidden=true
+  $('disconnect').hidden=true
+  $('trustLabel').hidden=false
+ }
  setInterval(()=>{
-  if(sessionKey&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
+  if((yuno?portalUser:sessionKey)&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
  },60000)
 }

@@ -3,6 +3,9 @@ import {createServer} from 'node:http'
 import {DatabaseSync} from 'node:sqlite'
 import {createHash,randomBytes} from 'node:crypto'
 import {readFileSync} from 'node:fs'
+import {chmodSync} from 'node:fs'
+const socket=process.env.ATLAS_SSO_SOCKET
+if(socket&&!socket.startsWith('/'))throw Error('Use an absolute SSO socket path')
 const hash=x=>createHash('sha256').update(x).digest('hex')
 const db=new DatabaseSync(process.env.ATLAS_DB||'/data/atlas.sqlite')
 db.exec(`PRAGMA busy_timeout=5000;
@@ -10,6 +13,7 @@ CREATE TABLE IF NOT EXISTS accounts(name TEXT PRIMARY KEY, token TEXT UNIQUE);
 CREATE TABLE IF NOT EXISTS docs(owner TEXT PRIMARY KEY, rev INTEGER NOT NULL, body TEXT NOT NULL);`)
 const [cmd,user]=process.argv.slice(2)
 if(cmd){
+ if(socket)throw Error('Manage access through YunoHost permissions')
  if(!/^[a-z0-9_-]{1,40}$/.test(user||''))throw Error('Choose a lowercase account name')
  if(cmd==='issue'){
   const token=randomBytes(32).toString('hex')
@@ -24,10 +28,10 @@ if(!origin||new URL(origin).origin!==origin||!(origin.startsWith('https://')||/^
 const assets=new Map()
 for(const [file,type] of Object.entries({'manifest.webmanifest':'application/manifest+json','icon192.png':'image/png','icon512.png':'image/png'}))
  assets.set('/'+file,[type,readFileSync(file)])
-const page=readFileSync('SermonAtlas.html','utf8').replace('<title>',`<meta name="atlas-hosted" data-hosted content="1"><meta name="theme-color" content="#153d36"><link data-hosted rel="manifest" href="/manifest.webmanifest"><link data-hosted rel="apple-touch-icon" href="/icon192.png"><title>`)
+const page=readFileSync('SermonAtlas.html','utf8').replace('<title>',`<meta name="atlas-hosted" data-hosted content="${socket?'yunohost':'1'}"><meta name="theme-color" content="#153d36"><link data-hosted rel="manifest" href="/manifest.webmanifest"><link data-hosted rel="apple-touch-icon" href="/icon192.png"><title>`)
 if(!page.includes('id=data>[]</script>'))throw Error('Deploy only an empty app')
 assets.set('/',['text/html; charset=utf-8',page])
-const sw=readFileSync('sw.js','utf8')
+const sw='const ssoShell='+!!socket+';\n'+readFileSync('sw.js','utf8')
 assets.set('/sw.js',['text/javascript',sw.replace('BUILD_ID',hash(sw+[...assets.values()].map(x=>hash(x[1])).join('')))])
 const get=owner=>db.prepare('SELECT rev,body FROM docs WHERE owner=?').get(owner)||{rev:0,body:'null'}
 function update(owner,doc){
@@ -61,11 +65,16 @@ function shared(input,old){
  for(const s of old?.sermons||[])for(const f of s.sources)ensure(JSON.stringify(files.get(f.id))===JSON.stringify(f))
  return {version:1,sermons}
 }
-createServer(async(req,res)=>{
+const server=createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
  res.setHeader('X-Content-Type-Options','nosniff')
  res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'")
  const send=(code,value={})=>{res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(value))}
+ // The SSO service listens only on a protected Unix socket. Nginx replaces
+ // incoming headers with the identity supplied by SSOwat.
+ const userHeader=req.headers['x-atlas-user']
+ if(socket&&(!userHeader||!/^[a-zA-Z0-9_.-]{1,128}$/.test(userHeader)))return send(401)
+ if(socket&&req.url==='/api/session'&&req.method==='GET')return send(200,{account:userHeader})
  if(req.method==='GET'&&assets.has(req.url)){
   const [type,data]=assets.get(req.url)
   res.writeHead(200,{'Content-Type':type,'Cache-Control':'no-cache'})
@@ -74,8 +83,10 @@ createServer(async(req,res)=>{
  if(req.url!=='/api/library')return send(404)
  if(req.headers.origin&&req.headers.origin!==origin)return send(403)
  const key=req.headers.authorization?.match(/^Bearer ([a-f0-9]{64})$/)?.[1]
- const account=key&&db.prepare('SELECT name FROM accounts WHERE token=?').get(hash(key))?.name
+ const account=socket?userHeader:key&&db.prepare('SELECT name FROM accounts WHERE token=?').get(hash(key))?.name
  if(!account)return send(401)
+ // Refuse requests from a tab opened under a previous portal identity.
+ if(socket&&req.headers['x-atlas-session']!==account)return send(403)
  const result=()=>{const a=get(''),b=get(account);return {account,revision:[a.rev,b.rev],archive:JSON.parse(a.body),personal:JSON.parse(b.body)}}
  if(req.method==='GET')return send(200,result())
  if(req.method!=='PUT'||req.headers.origin!==origin||req.headers['content-type']!=='application/json')return send(403)
@@ -103,4 +114,6 @@ createServer(async(req,res)=>{
   if(db.isTransaction)db.exec('ROLLBACK')
   return send(422)
  }
-}).listen(Number(process.env.PORT||8080))
+})
+if(socket)server.listen(socket,()=>chmodSync(socket,0o660))
+else server.listen(Number(process.env.PORT||8080))

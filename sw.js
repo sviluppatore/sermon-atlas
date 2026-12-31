@@ -8,6 +8,9 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 })()))
 self.addEventListener('fetch',event=>{
  if(event.request.method==='GET'&&shell.includes(event.request.url)){
-  event.respondWith(caches.open(cacheName).then(cache=>cache.match(event.request)).then(hit=>hit||fetch(event.request)))
+  const cached=()=>caches.open(cacheName).then(cache=>cache.match(event.request))
+  // Online portal redirects and permission denials must reach the browser.
+  if(ssoShell&&event.request.mode==='navigate')event.respondWith(fetch(event.request).catch(cached))
+  else event.respondWith(cached().then(hit=>hit||fetch(event.request)))
  }
 })

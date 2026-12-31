@@ -63,8 +63,8 @@ applyTheme()
 </script>
 <main><details hidden id=syncPanel><summary>Church sync · <span id=syncMessage role=status>Local only</span></summary>
 <p>Use a private browser profile. Everyone in the archive can see transcripts and sermon details. Personal notes, tags and drafts sync under your own key. Disconnecting keeps local data.</p>
-<div class=row><input id=accessKey aria-label="Access key" type=password autocomplete=off placeholder="Church access key"><button class=on onclick="syncNow()">Sync now</button><button onclick="disconnect()">Disconnect</button></div>
-<label><input type=checkbox id=autoSync> Sync every minute while this tab is active and idle</label></details>
+<div class=row><input id=accessKey aria-label="Access key" type=password autocomplete=off placeholder="Church access key"><button class=on onclick="syncNow()">Sync now</button><button id=disconnect onclick="disconnect()">Disconnect</button></div>
+<label hidden id=trustLabel><input type=checkbox id=trustDevice> Allow offline reopening on this private device</label> <label><input type=checkbox id=autoSync> Sync every minute while this tab is active and idle</label></details>
 <details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
@@ -133,6 +133,27 @@ return {name,rows,offset,tags,body,lower:body.toLowerCase()}}
 // Optional same-origin sync. The key is kept only in this tab.
 let syncBase=null,sessionKey='',syncBusy=false
 const hosted=!!document.querySelector('meta[name=atlas-hosted]')&&isSecureContext&&/^https?:$/.test(location.protocol)
+const yuno=document.querySelector('meta[name=atlas-hosted]')?.content==='yunohost'
+let portalUser=''
+async function identifySession(){
+ if(!hosted)throw Error('HTTPS required')
+ const remember=$('trustDevice')
+ let name
+ if(navigator.onLine){
+  const res=await fetch('/api/session',{cache:'no-store',redirect:'error'})
+  if(!res.ok)throw Error('Sign in again')
+  name=(await res.json()).account
+  if(localStorage.getItem('atlas.offline')!==name)localStorage.removeItem('atlas.offline')
+ }else name=localStorage.getItem('atlas.offline')
+ if(!name||!/^[a-zA-Z0-9_.-]{1,128}$/.test(name))throw Error('Session unavailable')
+ portalUser=name
+ remember.checked=localStorage.getItem('atlas.offline')===name
+ remember.onchange=()=>{
+  if(remember.checked&&confirm('Anyone using this browser profile offline could read your saved library. Enable only on your personal device.'))localStorage.setItem('atlas.offline',name)
+  else{remember.checked=false;localStorage.removeItem('atlas.offline')}
+ }
+ syncMessage('YunoHost · '+name)
+}
 function syncMessage(text){$('syncMessage').textContent=text}
 function separateLibrary(){
  const personal={files:[],outlines:drafts(),separate:library.separate||[]}
@@ -172,9 +193,10 @@ async function digest(doc){
 async function requestLibrary(key,data){
  const res=await fetch('/api/library',{
   method:data?'PUT':'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000),
-  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  headers:{...(yuno?{'X-Atlas-Session':portalUser}:{Authorization:'Bearer '+key}),'Content-Type':'application/json'},
   body:data?JSON.stringify(data):undefined
  })
+ if(yuno&&[401,403].includes(res.status))throw Error('Sign in to YunoHost again and reload this page.')
  if(!res.ok)throw Error(({401:'Check your access key.',409:'The archive changed during sync. Try again.',413:'Library exceeds the upload limit.',422:'Archive update refused. Existing source text must be preserved.'})[res.status]||'Check the server and HTTPS proxy.')
  return res.json()
 }
@@ -186,7 +208,7 @@ function disconnect(){
 }
 async function syncNow(auto=false){
  if(syncBusy||!hosted)return
- const key=$('accessKey').value.trim()||sessionKey
+ const key=yuno?portalUser:$('accessKey').value.trim()||sessionKey
  if(!key){syncMessage('Enter the key issued by the church administrator.');return}
  if(saveTimer)persist()
  await pending
@@ -196,6 +218,7 @@ async function syncNow(auto=false){
  const before=revision
  try{
   const remote=await requestLibrary(key)
+  if(yuno&&remote.account!==portalUser)throw Error('YunoHost user changed. Reload this page.')
   if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work in progress. Sync again when finished.')
   if(syncBase&&syncBase.account!==remote.account)throw Error('This browser is linked to another account. Use a separate browser profile.')
   const local=separateLibrary()
@@ -253,8 +276,13 @@ async function syncNow(auto=false){
 }
 if(hosted){
  $('syncPanel').hidden=false
+ if(yuno){
+  $('accessKey').hidden=true
+  $('disconnect').hidden=true
+  $('trustLabel').hidden=false
+ }
  setInterval(()=>{
-  if(sessionKey&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
+  if((yuno?portalUser:sessionKey)&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
  },60000)
 }
 
@@ -1155,7 +1183,7 @@ for(const id of ['sermonPage','speaker','series','service','pairs','editFields',
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
 // One record per app location. Compare revisions inside the write transaction.
 let storage, revision=null, pending=Promise.resolve(), unsaved=false
-const locationKey=location.pathname
+let locationKey=location.pathname
 function storageStatus(message){$('storage').textContent=message}
 function openLibrary(){
  return new Promise((resolve,reject)=>{
@@ -1210,6 +1238,10 @@ window.addEventListener('beforeunload',e=>{
 async function start(){
  document.body.inert=true
  try{
+  if(yuno){
+   await identifySession()
+   locationKey+=':ynh:'+portalUser
+  }
   const stored=await openLibrary()
   if(stored){
    const saved=validate(stored.library)
@@ -1227,6 +1259,13 @@ async function start(){
   storage?.close()
   storageStatus('Tab only · Download a backup before closing')
  }finally{
+  if(yuno&&!portalUser){
+   const message=document.createElement('p')
+   message.textContent='Sign in through YunoHost to open your library. Reconnect and reload if your session expired.'
+   document.body.replaceChildren(message)
+   document.body.inert=false
+   return
+  }
   db=project()
   init()
   document.body.inert=false

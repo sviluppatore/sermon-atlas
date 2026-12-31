@@ -1,6 +1,6 @@
 // One record per app location. Compare revisions inside the write transaction.
 let storage, revision=null, pending=Promise.resolve(), unsaved=false
-const locationKey=location.pathname
+let locationKey=location.pathname
 function storageStatus(message){$('storage').textContent=message}
 function openLibrary(){
  return new Promise((resolve,reject)=>{
@@ -55,6 +55,10 @@ window.addEventListener('beforeunload',e=>{
 async function start(){
  document.body.inert=true
  try{
+  if(yuno){
+   await identifySession()
+   locationKey+=':ynh:'+portalUser
+  }
   const stored=await openLibrary()
   if(stored){
    const saved=validate(stored.library)
@@ -72,6 +76,13 @@ async function start(){
   storage?.close()
   storageStatus('Tab only · Download a backup before closing')
  }finally{
+  if(yuno&&!portalUser){
+   const message=document.createElement('p')
+   message.textContent='Sign in through YunoHost to open your library. Reconnect and reload if your session expired.'
+   document.body.replaceChildren(message)
+   document.body.inert=false
+   return
+  }
   db=project()
   init()
   document.body.inert=false
