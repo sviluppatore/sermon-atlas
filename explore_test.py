@@ -33,6 +33,8 @@ with sync_playwright() as pw:
     assert 'Undated' in p.inner_text('#out')
     p.click('text=Coverage')
     assert p.locator('.heat button').count()==66
+    assert p.locator('.heat button',has_text='Philippians').inner_text().endswith('2')
+    p.click("button:text('Primary passages')")
     assert p.locator('.heat button',has_text='Philippians').inner_text().endswith('1')
     p.click("button:text('Detected mentions')")
     p.click(".heat button:text('Philippians')")
