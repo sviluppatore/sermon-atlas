@@ -2,21 +2,19 @@
 
 ## Start the next Codex session
 
-> Read README.md, ROADMAP.md and template.html. Implement milestone 1A only. Start with synthetic regression tests, then add versioned library export and validated restore. Preserve existing offline HTML copies, source locations and the single-file workflow. Rebuild SermonAtlas.html, run the tests and report what was verified and any browser limitations. Keep real sermons and populated exports out of Git.
+> Read README.md and ROADMAP.md. Run python3 build.py and python3 test.py. Phase 1 is implemented. After the user approves Phase 2, begin with combined filters and the timeline. Use one count per sermon, preserve undated records and distinguish primary passages from detected mentions. Preserve offline exports and the version 1 backup reader. Rebuild the single-file app and add synthetic regression tests before pushing.
+
+## Current handoff
+
+Phase 1 shipped in b46a40e, b098891, 1848beb and 0d6d7ad with follow-up browser checks. Phase 2 has not started. The milestones below retain the original acceptance criteria.
+
+Version 1 stores sermons with nested sources. The first source is preferred. Derived search indexes are rebuilt on load. Excerpt ranges use zero-based inclusive row positions within one immutable source. Legacy HTML recovers only the rows present in that snapshot. Changed files get new IDs and same-path warnings. Grouping retains source IDs and the first sermon ID. Splitting assigns a new sermon ID. See README.md for user workflows.
+
+Tested with synthetic data in Chromium on a simulated localhost origin. Direct file navigation was blocked by the development browser. Check autosave on the pastor’s device and verify reference accuracy with authorized samples. Large-library performance remains unmeasured. Each save writes the library as one transaction.
 
 ## Product goal
 
 Help a pastor answer “What have I preached, when, and where did I say it?” Every result should lead back to the transcript in context. Incomplete VTT captions prompted support for fuller text sources. Preserve the distinction between a sermon, its source files and the app’s interpretation.
-
-## Working baseline
-
-- A single offline HTML file supports system, dark and light themes. The theme preference can persist locally. The library lives in memory until the user saves an HTML copy.
-- Import individual WebVTT, TXT, MD and Markdown files or mixed ZIPs. Empty and captionless inputs are counted separately. A valid file at an existing path replaces that record. Different paths count separately, even for the same sermon.
-- Case-insensitive phrase and filename search, Scripture and keyword theme lists, and shared filters lead to timestamped cues or original line numbers. Numeric references and keywords can miss spoken forms or count incidental mentions. Counts represent files mentioning a topic.
-- In template.html, parse produces location/text pairs. index builds normalized search text, row offsets and detected tags. init and render populate the library. readAt opens the source. The save handler embeds JSON in the data script as an array of [filename, rows] pairs. Recompute derived indexes after loading.
-- Browser checks used synthetic files. The original sermon archive was unavailable. Validate accuracy on authorized local samples before drawing conclusions about coverage.
-
-The following milestones are proposals. Database storage, editable metadata and custom tags are still open work.
 
 ## Phase 1 · Preserve the library and the pastor’s work
 

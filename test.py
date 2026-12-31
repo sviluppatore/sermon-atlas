@@ -14,7 +14,7 @@ def download(selector):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path="/usr/bin/chromium")
-    page = browser.new_page()
+    page = browser.new_context().new_page()
     page.set_default_timeout(3000)
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -102,3 +102,46 @@ with sync_playwright() as pw:
     upload("#restore","grouped.json",grouped)
     assert download("#backup")==grouped
     assert not errors,errors
+    # Conflicting file paths never retarget old excerpts.
+    upload("#files","A.txt","A revised version")
+    page.click("#review")
+    assert "Check excerpt tags" in page.inner_text("#pairs")
+    page.click("#matches button:text('Close')")
+    page.select_option("#custom","family")
+    answers=iter(["Easter",None])
+    def respond(dialog):
+        answer=next(answers)
+        if answer is None:
+            dialog.accept()
+        else:
+            dialog.accept(answer)
+    page.on("dialog",respond)
+    page.click("button:text('Manage selected tag')")
+    page.remove_listener("dialog",respond)
+    assert page.evaluate("library.sermons[0].labels")==["Easter"]
+    page.fill("#q","grace")
+    assert page.locator("article h3").count()==1
+    current=download("#backup")
+    invalid=json.loads(current)
+    invalid["sermons"][0]["sources"][0]["ranges"][0]["end"]=100
+    upload("#restore","invalid.json",json.dumps(invalid))
+    assert download("#backup")==current
+    page.wait_for_function("!unsaved")
+    # A stale tab cannot overwrite a newer revision.
+    other=page.context.new_page()
+    other.route("**/*",lambda r:r.fulfill(path="SermonAtlas.html",content_type="text/html"))
+    other.goto(page.url)
+    other.wait_for_selector("article .link")
+    upload("#files","test.md","**Prayer**")
+    page.wait_for_function("!unsaved")
+    other.evaluate("changed()")
+    other.wait_for_function("document.querySelector('#storage').textContent.includes('tab only')")
+    assert other.evaluate("unsaved")
+    # Open a downloaded HTML snapshot on a fresh origin.
+    fresh=browser.new_page()
+    fresh.route("**/*",lambda r:r.fulfill(body=snapshot,content_type="text/html"))
+    fresh.goto("http://localhost/copy")
+    fresh.wait_for_selector("article .link",timeout=3000)
+    assert fresh.evaluate("library")==json.loads(backup)
+    assert not errors,errors
+    print("Phase 1 browser checks passed")
