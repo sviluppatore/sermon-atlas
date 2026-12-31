@@ -33,3 +33,16 @@ with sync_playwright() as pw:
         page.click('#close')
     assert not errors,errors
     print('Help, spoken passage search, navigation and reading passed')
+    page.evaluate("""()=>{
+     library.sermons[0].labels=['Private label']
+     library.sermons.push(sermon(source('another.txt',parse('another.txt','Other sermon'))))
+     changed()
+    }""")
+    page.locator('button:text("Share sermon")').first.click()
+    assert 'hope of the gospel' in page.input_value('#publicText')
+    assert 'Private label' not in page.input_value('#publicText') and 'Other sermon' not in page.input_value('#publicText')
+    page.fill('#publicText','Reviewed sermon')
+    with page.expect_download() as artifact:page.click('#downloadText')
+    assert artifact.value.path().read_text()=='Reviewed sermon'
+    assert page.evaluate("db[0].body.includes('hope of the gospel')")
+    assert not errors,errors

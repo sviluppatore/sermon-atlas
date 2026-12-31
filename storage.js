@@ -38,13 +38,13 @@ function scheduleSave(){
  storageStatus('Saving…')
  saveTimer=setTimeout(persist,450)
 }
-function persist(){
+function persist(fromSync=false){
  clearTimeout(saveTimer)
  saveTimer=null
  unsaved=true
  storageStatus('Saving…')
  const task=pending=pending.then(writeLibrary).then(()=>{
-  if(task===pending&&!saveTimer){unsaved=false;storageStatus('Saved in this browser · Keep a separate backup')}
+  if(task===pending&&!saveTimer){unsaved=false;storageStatus('Saved in this browser · Keep a separate backup');if(!fromSync)queueSync()}
  }).catch(()=>{
   storageStatus('Changes in this tab only. Storage failed or another tab changed the library. Download a backup before closing.')
  })
@@ -85,6 +85,7 @@ async function start(){
   }
   db=project()
   init()
+  try{await startAutomatic()}catch{syncMessage('Choose Sync now to reconnect.')}
   document.body.inert=false
  }
 }

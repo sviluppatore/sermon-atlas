@@ -2,7 +2,7 @@ packaging_format = 2
 id = "sermonatlas"
 name = "Sermon Atlas"
 description.en = "Explore sermon transcripts, trace Scripture references and prepare private preaching outlines"
-version = "1.0.0~ynh7"
+version = "1.0.0~ynh8"
 maintainers = []
 
 [upstream]
@@ -13,7 +13,7 @@ code = "https://github.com/sviluppatore/sermon-atlas"
 yunohost = ">= 12.1.17"
 helpers_version = "2.1"
 architectures = ["amd64", "arm64"]
-multi_instance = false
+multi_instance = true
 ldap = false
 sso = true
 disk = "250M"

@@ -17,7 +17,16 @@ sudo yunohost app install "$PWD/sermonatlas_ynh.tar.gz"
 sudo yunohost user permission add sermonatlas.main otherusername
 ```
 
-4. Open the app through the user portal. On the account that will seed the archive, restore the existing private JSON or saved HTML first. Then choose **Church sync → Sync now**. Only seed material approved for everyone in the archive. Other users should start with empty libraries and sync. Automatic sync remains optional.
+4. Open the app through the user portal. New browser libraries and previously linked accounts sync automatically on opening. After local saves, leave the tab open, exit the editor and wait for **Synced as** before switching devices. The active page also checks every minute and after reconnecting. Signing in does not enable offline reopening.
+5. A pre-existing local library that has never synced requires **Church sync → Sync now** before connecting. Download a backup first. Review prompts carefully if both copies contain work. For a new archive, restoring a backup pauses automatic sync. Check the contents, sync manually and re-enable automatic sync. A conflict also pauses automatic syncing. Save a local backup before deciding which copy to keep.
+
+## Independent pastors on one server
+
+Install this package once per independent archive on a different dedicated subdomain. Repeat the install command above for each new pastor and choose only that pastor's account. For pastors intentionally working together on one archive, grant access to the same installation. Each installation has its own app ID, service, socket, database and permission group. Use the actual app ID in administrative commands, for example `sermonatlas__2` for a second installation. Back up and upgrade each separately. Administrators with server access can read all installations.
+
+Before adding real data, check each hostname in a separate browser profile. Import a test message on a staging installation, verify it stays there and confirm that an account with permission only on the other installation cannot open it. Never grant Visitors access.
+
+For congregants, choose **Share sermon** on a sermon card. Review the cleaned text, remove private details, and download the file to send yourself. Only the selected reading source is included. The file can be forwarded. There is no public website or read-only congregant login. **Library files → Share JSON** exports the entire archive with original transcripts, including rows hidden by cleanup.
 
 ## Access and privacy
 

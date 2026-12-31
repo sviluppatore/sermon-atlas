@@ -89,6 +89,10 @@ $('restore').onchange=async e=>{
   const count=incoming.sermons.reduce((n,s)=>n+s.sources.length,0)
   if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources) and '+(incoming.outlines?.length||0)+' outlines? This replaces all current sermons and '+drafts().length+' outlines. Cancel to back up first.'))return
   outlineIndex=0
+  if(hosted&&$('autoSync').checked){
+   setAutomatic(false)
+   syncMessage('Restore paused automatic sync. Review the library before syncing.')
+  }
   library=incoming
   note='Restored library. '
   for(const el of document.querySelectorAll('#advanced input,#advanced select,#q,#filter,#custom'))el.value=''

@@ -222,3 +222,15 @@ function changeClean(i,action,a=+$('cutA').value-1,b=+$('cutB').value-1){
  changed()
  reviewSource(i)
 }
+
+function prepareCopy(i){
+ const d=db[i],box=$('publicText')
+ box.value=d.cleaned.filter((_,j)=>!d.hidden.has(j)).map(row=>row[1]).join('\n')
+ $('downloadText').onclick=()=>{
+  if(!box.value.trim())return alert('There is no sermon text to share.')
+  downloadFile('Sermon.txt',box.value,'text/plain')
+  $('handout').close()
+ }
+ $('handout').onclose=()=>{box.value=''}
+ $('handout').showModal()
+}

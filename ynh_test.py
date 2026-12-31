@@ -15,27 +15,42 @@ with sync_playwright() as pw:
         context.add_cookies([dict(name='testuser',value=name,url=origin)])
         page.goto(origin)
         page.wait_for_selector('#syncPanel summary')
+        page.wait_for_selector('body:not([inert])')
         page.click('#syncPanel summary')
         assert name in page.inner_text('#syncMessage')
         assert not page.is_visible('#accessKey')
-    def sync():
-        page.evaluate('syncNow()')
-        assert 'Synced as' in page.inner_text('#syncMessage'),page.inner_text('#syncMessage')
     assert context.request.get(origin+'/api/session').status==401
     login('alice')
     page.set_input_files('#files',dict(name='sermon.txt',mimeType='text/plain',buffer=b'Grace'))
     page.wait_for_selector('article .link')
     page.evaluate("library.sermons[0].labels=['Personal'];changed()")
-    sync()
+    for _ in range(60):
+        if page.evaluate("syncBase && syncBase.revision[0]>1 && !syncBusy && !unsaved"):break
+        page.wait_for_timeout(100)
+    else:raise AssertionError(page.inner_text('#syncMessage'))
     context.add_cookies([dict(name='testuser',value='bob',url=origin)])
     assert page.evaluate("fetch('/api/library',{headers:{'X-Atlas-Session':'alice'}}).then(r=>r.status)")==403
     login('bob')
-    assert page.evaluate("library.sermons.length")==0
-    sync()
+    assert page.is_checked('#autoSync')
     assert page.evaluate("library.sermons.length===1 && !library.sermons[0].labels.length")
+    page.uncheck('#autoSync')
+    login('bob')
+    assert not page.is_checked('#autoSync')
     login('alice')
-    sync()
+    assert page.is_checked('#autoSync')
     assert page.evaluate("library.sermons[0].labels[0]")=='Personal'
+    # Simulate a pre-sync installation with local-only work.
+    page.evaluate('''async()=>{
+      syncBase=null
+      library.sermons[0].meta.title='Not connected'
+      persist(true)
+      await pending
+    }''')
+    login('alice')
+    assert not page.is_checked('#autoSync')
+    assert 'Choose Sync now' in page.inner_text('#syncMessage')
+    assert page.evaluate("library.sermons[0].meta.title")== 'Not connected'
+    assert page.evaluate("requestLibrary('').then(r=>!r.archive.sermons[0].meta.title)")
     page.check('#trustDevice')
     page.evaluate("navigator.serviceWorker.ready.then(()=>true)")
     context.set_offline(True)

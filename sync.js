@@ -74,14 +74,43 @@ function disconnect(){
  $('autoSync').checked=false
  syncMessage('Disconnected. Your local library stays on this device.')
 }
+let syncTimer
+function setAutomatic(enabled){
+ $('autoSync').checked=enabled
+ if(yuno&&portalUser)localStorage.setItem('atlas.sync.'+portalUser,enabled?'on':'off')
+}
+function queueSync(delay=1800){
+ if(!hosted||!$('autoSync').checked)return
+ clearTimeout(syncTimer)
+ syncTimer=setTimeout(runAutomatic,delay)
+}
+function runAutomatic(){
+ if(!hosted||!$('autoSync').checked||!(yuno?portalUser:sessionKey)||document.hidden)return
+ if(!navigator.onLine){syncMessage('Offline · Will sync when reconnected.');return}
+ if(syncBusy||unsaved||document.querySelector('dialog[open]')||document.activeElement.matches('textarea,input:not([type=checkbox]),select'))return
+ return syncNow(true)
+}
+async function startAutomatic(){
+ if(!yuno||!storage||!portalUser)return
+ if(localStorage.getItem('atlas.sync.'+portalUser)==='off'){
+  syncMessage(portalUser+' · Automatic sync paused.')
+  return
+ }
+ if(!syncBase&&(library.sermons.length||drafts().length)){
+  syncMessage(portalUser+' · Choose Sync now to connect your existing library.')
+  return
+ }
+ setAutomatic(true)
+ await runAutomatic()
+}
 async function syncNow(auto=false){
  if(syncBusy||!hosted)return
  const key=yuno?portalUser:$('accessKey').value.trim()||sessionKey
  if(!key){syncMessage('Enter the key issued by the church administrator.');return}
+ syncBusy=true
  if(saveTimer)persist()
  await pending
- if(!storage||unsaved){syncMessage('Local storage unavailable or out of date. Back up before reloading.');return}
- syncBusy=true
+ if(!storage||unsaved){syncBusy=false;syncMessage('Local storage unavailable or out of date. Back up before reloading.');return}
  syncMessage('Checking the church archive…')
  const before=revision
  try{
@@ -94,7 +123,8 @@ async function syncNow(auto=false){
   const account=remote.account
   let archive=local.archive,personal=local.personal
   if(!syncBase){
-   if(!confirm('Connect this browser to '+account+'? Use a private device. Transcripts, filenames, sermon details and grouping are shared with the church. Notes, tags, reviews, raw files and outlines go to your personal server record. Server administrators can access both.'))throw Error('Cancelled.')
+   if(auto&&(!yuno||library.sermons.length||drafts().length))throw Error('Choose Sync now to connect this local library.')
+   if(!auto&&!confirm('Connect this browser to '+account+'? Use a private device. Transcripts, filenames, sermon details and grouping are shared with the church. Notes, tags, reviews, raw files and outlines go to your personal server record. Server administrators can access both.'))throw Error('Cancelled.')
    if(remote.archive?.sermons.length){
     if(library.sermons.length||drafts().length){
      if(!confirm('The church archive already exists. Replace this local library and private drafts with the server copy? Cancel and use Backup JSON first to preserve local work.'))throw Error('Cancelled.')
@@ -102,7 +132,7 @@ async function syncNow(auto=false){
     archive=remote.archive
     personal=remote.personal||empty
    }else if(remote.personal){
-    if(!confirm('Load the private server copy in place of local drafts?'))throw Error('Cancelled.')
+    if(!auto&&!confirm('Load the private server copy in place of local drafts?'))throw Error('Cancelled.')
     personal=remote.personal
    }
   }else{
@@ -124,6 +154,7 @@ async function syncNow(auto=false){
   const updated=send?await requestLibrary(key,{archive,personal,revision:remote.revision}):remote
   if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work changed during sync. Sync again.')
   const refreshed=archive!==local.archive||personal!==local.personal
+  const firstConnection=!syncBase
   syncBase={...base,revision:updated.revision}
   sessionKey=key
   $('accessKey').value=''
@@ -134,22 +165,33 @@ async function syncNow(auto=false){
    db=project()
    init()
   }
-  if(send||refreshed||!auto){persist();await pending}
+  if(firstConnection||send||refreshed||!auto){persist(true);await pending}
   if(unsaved)throw Error('Check local storage before closing.')
+  if(yuno&&!auto&&firstConnection)setAutomatic(true)
   syncMessage('Synced as '+account+' · '+new Date().toLocaleTimeString())
  }catch(error){
-  if(navigator.onLine)$('autoSync').checked=false
+  if(auto&&error.message.startsWith('Local work')){queueSync();return}
+  if(!(error instanceof TypeError)&&error.name!=='TimeoutError')setAutomatic(false)
   syncMessage(error instanceof TypeError?'Cannot reach the server. Local data retained.':error.message)
  }finally{syncBusy=false}
 }
 if(hosted){
  $('syncPanel').hidden=false
+ $('sharingNotice').hidden=false
  if(yuno){
   $('accessKey').hidden=true
   $('disconnect').hidden=true
   $('trustLabel').hidden=false
  }
- setInterval(()=>{
-  if((yuno?portalUser:sessionKey)&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
- },60000)
+ $('autoSync').onchange=()=>{
+  setAutomatic($('autoSync').checked)
+  if($('autoSync').checked)queueSync(0)
+  else syncMessage('Automatic sync paused. Use Sync now when ready.')
+ }
+ setInterval(runAutomatic,60000)
+ window.addEventListener('online',()=>queueSync(300))
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueSync(500)})
+ document.addEventListener('focusout',e=>{
+  if(e.target.matches('textarea,input,select'))queueSync()
+ })
 }

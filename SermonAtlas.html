@@ -110,10 +110,10 @@ systemDark.addEventListener('change',applyTheme)
 applyTheme()
 </script>
 <main><details hidden id=syncPanel><summary>Church sync · <span id=syncMessage role=status>Local only</span></summary>
-<p>Use a private browser profile. Everyone in the archive can see transcripts and sermon details. Personal notes, tags and drafts sync under your own key. Disconnecting keeps local data.</p>
+<p>Everyone with access can read and edit this archive. Your notes, tags and drafts stay under your account. Use a private device. Disconnecting keeps local data.</p>
 <div class=row><input id=accessKey aria-label="Access key" type=password autocomplete=off placeholder="Church access key"><button class=on onclick="syncNow()">Sync now</button><button id=disconnect onclick="disconnect()">Disconnect</button></div>
-<label hidden id=trustLabel><input type=checkbox id=trustDevice> Allow offline reopening on this private device</label> <label><input type=checkbox id=autoSync> Sync every minute while this tab is active and idle</label></details>
-<details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><nav id=tabs aria-label="Main navigation"></nav><div class=heading><h1 id=pageTitle tabindex="-1">Sermon library</h1><p id=storage role=status>Opening library…</p></div>
+<label hidden id=trustLabel><input type=checkbox id=trustDevice> Allow offline reopening on this private device</label> <label><input type=checkbox id=autoSync> Automatically sync changes while this page is open</label></details>
+<details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><p hidden id=sharingNotice>Imported transcripts and sermon details are shared with all editors of this archive.</p><nav id=tabs aria-label="Main navigation"></nav><div class=heading><h1 id=pageTitle tabindex="-1">Sermon library</h1><p id=storage role=status>Opening library…</p></div>
 <section id=searchTools><div class=row id=searchRow><input type=search id=q placeholder="Search “grace” or “Romans 8”" aria-label="Search sermons"><button id=resetFilters onclick="clearFilters()">Clear filters</button></div>
 <details id=advanced oninput="render()"><summary>Filter sermons</summary><div class=row><select id=filter aria-label="Filter by connection"></select><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
 <div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
@@ -123,12 +123,13 @@ applyTheme()
 <div class=row><button class=on id=backup>Download backup</button><button id=save disabled>Save offline copy</button></div>
 <p>Use a backup or an offline copy to replace the current library.</p>
 <button onclick="document.getElementById('restore').click()">Restore library</button><input type=file hidden id=restore accept=".json,.html,.htm">
-<hr><h3>Share transcripts</h3><p>Includes original transcripts and sermon details. Leaves out private notes and outlines. Check for sensitive information before sharing.</p><button onclick="shareCopy()">Share JSON</button></dialog><dialog id=guide aria-label="Getting started"><form method=dialog><button style="float:right">Done</button></form><h2>Getting started</h2>
+<hr><h3>Share transcripts</h3><p>Includes original transcripts and sermon details. Leaves out private notes and outlines. Check for sensitive information before sharing.</p><button onclick="shareCopy()">Share JSON</button></dialog><dialog id=handout aria-label="Share sermon"><form method=dialog><button style="float:right">Cancel</button></form><h2>Share sermon</h2><p>Review the text below and remove anything private. Download this one sermon to send to your congregation. No notes, tags or other sermons are added. Edits here only affect the download.</p><textarea id=publicText aria-label="Text to share" style="width:100%;height:45vh;font:inherit"></textarea><button class=on id=downloadText>Download text file</button></dialog>
+<dialog id=guide aria-label="Getting started"><form method=dialog><button style="float:right">Done</button></form><h2>Getting started</h2>
 <h3>Find a sermon</h3><p>Choose Library and type a word like “grace” or a passage like “Romans 8”. Select Read transcript to see the words in context. Clear filters to see everything again.</p>
 <h3>What have I preached?</h3><p>Choose Coverage, then Primary passages. Select a book and a chapter to see the sermons. All references also includes brief mentions.</p>
 <h3>Correct a passage</h3><p>In Library, choose Edit sermon. Type the main passage and save. Turn automatic assignment back on whenever you want.</p>
 <h3>Prepare for Sunday</h3><p>Choose Outlines, then New outline. To save a thought while reading, open Private notes, bookmarks and illustrations in a transcript. Your saved notes appear in Notebook.</p>
-<h3>Manage the archive</h3><p>Use More tools → Cleanup to check where a sermon begins and ends. Library files lets you download a private backup.</p></dialog>
+<h3>Manage the archive</h3><p>Use Share sermon to review and download a single message for your congregation. Use More tools → Cleanup to check where a sermon begins and ends. Library files lets you download a private backup.</p></dialog>
 <dialog id=pulpit aria-label="Preaching mode"><div class=row><button onclick="pulpit.close()">Exit</button><small id=awake></small><button aria-label="Smaller text" onclick="resizePage(-3)">A−</button><button aria-label="Larger text" onclick="resizePage(3)">A+</button></div><section id=sermonPage></section><div class=row><button id=prior onclick="preach(slide-1)">← Back</button><span id=sectionCount></span><button class=on id=following onclick="preach(slide+1)">Next →</button></div></dialog>
 <dialog id=cleaner><button style="float:right;position:sticky;top:0" onclick="this.closest('dialog').close()">Done</button><section id=cleanBody></section></dialog>
 <dialog id=matches><button onclick="this.closest('dialog').close()">Close</button><h2>Possible matches</h2><p>Same-path changes stay separate. Check the original wording and tagged excerpts before grouping.</p><div id=pairs></div></dialog>
@@ -420,6 +421,18 @@ function changeClean(i,action,a=+$('cutA').value-1,b=+$('cutB').value-1){
  reviewSource(i)
 }
 
+function prepareCopy(i){
+ const d=db[i],box=$('publicText')
+ box.value=d.cleaned.filter((_,j)=>!d.hidden.has(j)).map(row=>row[1]).join('\n')
+ $('downloadText').onclick=()=>{
+  if(!box.value.trim())return alert('There is no sermon text to share.')
+  downloadFile('Sermon.txt',box.value,'text/plain')
+  $('handout').close()
+ }
+ $('handout').onclose=()=>{box.value=''}
+ $('handout').showModal()
+}
+
 // Optional same-origin sync. The key is kept only in this tab.
 let syncBase=null,sessionKey='',syncBusy=false
 const hosted=!!document.querySelector('meta[name=atlas-hosted]')&&isSecureContext&&/^https?:$/.test(location.protocol)
@@ -496,14 +509,43 @@ function disconnect(){
  $('autoSync').checked=false
  syncMessage('Disconnected. Your local library stays on this device.')
 }
+let syncTimer
+function setAutomatic(enabled){
+ $('autoSync').checked=enabled
+ if(yuno&&portalUser)localStorage.setItem('atlas.sync.'+portalUser,enabled?'on':'off')
+}
+function queueSync(delay=1800){
+ if(!hosted||!$('autoSync').checked)return
+ clearTimeout(syncTimer)
+ syncTimer=setTimeout(runAutomatic,delay)
+}
+function runAutomatic(){
+ if(!hosted||!$('autoSync').checked||!(yuno?portalUser:sessionKey)||document.hidden)return
+ if(!navigator.onLine){syncMessage('Offline · Will sync when reconnected.');return}
+ if(syncBusy||unsaved||document.querySelector('dialog[open]')||document.activeElement.matches('textarea,input:not([type=checkbox]),select'))return
+ return syncNow(true)
+}
+async function startAutomatic(){
+ if(!yuno||!storage||!portalUser)return
+ if(localStorage.getItem('atlas.sync.'+portalUser)==='off'){
+  syncMessage(portalUser+' · Automatic sync paused.')
+  return
+ }
+ if(!syncBase&&(library.sermons.length||drafts().length)){
+  syncMessage(portalUser+' · Choose Sync now to connect your existing library.')
+  return
+ }
+ setAutomatic(true)
+ await runAutomatic()
+}
 async function syncNow(auto=false){
  if(syncBusy||!hosted)return
  const key=yuno?portalUser:$('accessKey').value.trim()||sessionKey
  if(!key){syncMessage('Enter the key issued by the church administrator.');return}
+ syncBusy=true
  if(saveTimer)persist()
  await pending
- if(!storage||unsaved){syncMessage('Local storage unavailable or out of date. Back up before reloading.');return}
- syncBusy=true
+ if(!storage||unsaved){syncBusy=false;syncMessage('Local storage unavailable or out of date. Back up before reloading.');return}
  syncMessage('Checking the church archive…')
  const before=revision
  try{
@@ -516,7 +558,8 @@ async function syncNow(auto=false){
   const account=remote.account
   let archive=local.archive,personal=local.personal
   if(!syncBase){
-   if(!confirm('Connect this browser to '+account+'? Use a private device. Transcripts, filenames, sermon details and grouping are shared with the church. Notes, tags, reviews, raw files and outlines go to your personal server record. Server administrators can access both.'))throw Error('Cancelled.')
+   if(auto&&(!yuno||library.sermons.length||drafts().length))throw Error('Choose Sync now to connect this local library.')
+   if(!auto&&!confirm('Connect this browser to '+account+'? Use a private device. Transcripts, filenames, sermon details and grouping are shared with the church. Notes, tags, reviews, raw files and outlines go to your personal server record. Server administrators can access both.'))throw Error('Cancelled.')
    if(remote.archive?.sermons.length){
     if(library.sermons.length||drafts().length){
      if(!confirm('The church archive already exists. Replace this local library and private drafts with the server copy? Cancel and use Backup JSON first to preserve local work.'))throw Error('Cancelled.')
@@ -524,7 +567,7 @@ async function syncNow(auto=false){
     archive=remote.archive
     personal=remote.personal||empty
    }else if(remote.personal){
-    if(!confirm('Load the private server copy in place of local drafts?'))throw Error('Cancelled.')
+    if(!auto&&!confirm('Load the private server copy in place of local drafts?'))throw Error('Cancelled.')
     personal=remote.personal
    }
   }else{
@@ -546,6 +589,7 @@ async function syncNow(auto=false){
   const updated=send?await requestLibrary(key,{archive,personal,revision:remote.revision}):remote
   if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work changed during sync. Sync again.')
   const refreshed=archive!==local.archive||personal!==local.personal
+  const firstConnection=!syncBase
   syncBase={...base,revision:updated.revision}
   sessionKey=key
   $('accessKey').value=''
@@ -556,24 +600,35 @@ async function syncNow(auto=false){
    db=project()
    init()
   }
-  if(send||refreshed||!auto){persist();await pending}
+  if(firstConnection||send||refreshed||!auto){persist(true);await pending}
   if(unsaved)throw Error('Check local storage before closing.')
+  if(yuno&&!auto&&firstConnection)setAutomatic(true)
   syncMessage('Synced as '+account+' · '+new Date().toLocaleTimeString())
  }catch(error){
-  if(navigator.onLine)$('autoSync').checked=false
+  if(auto&&error.message.startsWith('Local work')){queueSync();return}
+  if(!(error instanceof TypeError)&&error.name!=='TimeoutError')setAutomatic(false)
   syncMessage(error instanceof TypeError?'Cannot reach the server. Local data retained.':error.message)
  }finally{syncBusy=false}
 }
 if(hosted){
  $('syncPanel').hidden=false
+ $('sharingNotice').hidden=false
  if(yuno){
   $('accessKey').hidden=true
   $('disconnect').hidden=true
   $('trustLabel').hidden=false
  }
- setInterval(()=>{
-  if((yuno?portalUser:sessionKey)&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
- },60000)
+ $('autoSync').onchange=()=>{
+  setAutomatic($('autoSync').checked)
+  if($('autoSync').checked)queueSync(0)
+  else syncMessage('Automatic sync paused. Use Sync now when ready.')
+ }
+ setInterval(runAutomatic,60000)
+ window.addEventListener('online',()=>queueSync(300))
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueSync(500)})
+ document.addEventListener('focusout',e=>{
+  if(e.target.matches('textarea,input,select'))queueSync()
+ })
 }
 
 let slide=0,readingSize=30,wake=null
@@ -1476,6 +1531,10 @@ $('restore').onchange=async e=>{
   const count=incoming.sermons.reduce((n,s)=>n+s.sources.length,0)
   if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources) and '+(incoming.outlines?.length||0)+' outlines? This replaces all current sermons and '+drafts().length+' outlines. Cancel to back up first.'))return
   outlineIndex=0
+  if(hosted&&$('autoSync').checked){
+   setAutomatic(false)
+   syncMessage('Restore paused automatic sync. Review the library before syncing.')
+  }
   library=incoming
   note='Restored library. '
   for(const el of document.querySelectorAll('#advanced input,#advanced select,#q,#filter,#custom'))el.value=''
@@ -1567,7 +1626,7 @@ let list=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{n
 if(count)html='<p>Sermons mentioning each '+(mode===2?'theme by keyword':'chapter or verse')+'. Select one to see the evidence.</p><div class=grid>'+list.slice(0,limit).map(([k,n])=>'<article><button class=link onclick="pick('+keys.indexOf(k)+')">'+esc(k)+'</button> · '+n+' / '+ids.length+'<meter value="'+n+'" max="'+ids.length+'"></meter></article>').join('')+'</div>'
 }else for(let i of ids.slice(0,limit)){
 let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)??d.offset[range?.start??0],r=range&&p<0&&!key?range.start:rowAt(d,pos),tags=[...groups.get(d.s).tags]
-html+='<article class=sermon><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><div class=row><button class="link on" style="padding:10px 16px;text-decoration:none" onclick="readAt('+i+','+r+')">Read transcript</button><button onclick="edit('+i+')">Edit sermon</button></div><details class=tools><summary>Passages, tags and files</summary><small>'+esc(d.name)+'</small><p>'+tags.map(chip).join('')+'</p>'+cleanButton(i)+sourceMenu(i)+'</details></article>'
+html+='<article class=sermon><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><div class=row><button class="link on" style="padding:10px 16px;text-decoration:none" onclick="readAt('+i+','+r+')">Read transcript</button><button onclick="edit('+i+')">Edit sermon</button><button onclick="prepareCopy('+i+')">Share sermon</button></div><details class=tools><summary>Passages, tags and files</summary><small>'+esc(d.name)+'</small><p>'+tags.map(chip).join('')+'</p>'+cleanButton(i)+sourceMenu(i)+'</details></article>'
 }
 $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filters.</p>')+(count>limit?'<button onclick="limit+=30;render(true)">Show more</button>':'')}
 function readAt(i,r,end=r,original=false){
@@ -1629,13 +1688,13 @@ function scheduleSave(){
  storageStatus('Saving…')
  saveTimer=setTimeout(persist,450)
 }
-function persist(){
+function persist(fromSync=false){
  clearTimeout(saveTimer)
  saveTimer=null
  unsaved=true
  storageStatus('Saving…')
  const task=pending=pending.then(writeLibrary).then(()=>{
-  if(task===pending&&!saveTimer){unsaved=false;storageStatus('Saved in this browser · Keep a separate backup')}
+  if(task===pending&&!saveTimer){unsaved=false;storageStatus('Saved in this browser · Keep a separate backup');if(!fromSync)queueSync()}
  }).catch(()=>{
   storageStatus('Changes in this tab only. Storage failed or another tab changed the library. Download a backup before closing.')
  })
@@ -1676,6 +1735,7 @@ async function start(){
   }
   db=project()
   init()
+  try{await startAutomatic()}catch{syncMessage('Choose Sync now to reconnect.')}
   document.body.inert=false
  }
 }
