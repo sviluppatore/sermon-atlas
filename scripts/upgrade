@@ -1,0 +1,11 @@
+#!/bin/bash
+source _common.sh
+source /usr/share/yunohost/helpers
+
+ynh_script_progression "Updating Sermon Atlas..."
+ynh_systemctl --service="$app" --action=stop
+atlas_install_files
+ynh_app_setting_set --key=auth_header --value=basic-without-password
+atlas_start
+ynh_config_add_nginx
+ynh_script_progression "Upgrade completed"

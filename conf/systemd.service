@@ -1,0 +1,28 @@
+[Unit]
+Description=Sermon Atlas private church archive
+After=local-fs.target
+
+[Service]
+Type=simple
+User=__APP__
+Group=www-data
+WorkingDirectory=__INSTALL_DIR__
+RuntimeDirectory=__APP__
+RuntimeDirectoryMode=0750
+Environment=ATLAS_ORIGIN=https://__DOMAIN__
+Environment=ATLAS_SSO_SOCKET=/run/__APP__/atlas.sock
+Environment=ATLAS_DB=__DATA_DIR__/atlas.sqlite
+ExecStart=__NODEJS_DIR__/node __INSTALL_DIR__/server.mjs
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ReadWritePaths=__DATA_DIR__
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

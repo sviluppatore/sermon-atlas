@@ -12,3 +12,7 @@ Sermon outline*.md
 *.sqlite*
 
 compose.override.yaml
+
+# Local YunoHost linter caches
+.manifest.v2.schema.json
+.tests.v1.schema.json

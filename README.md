@@ -64,3 +64,7 @@ To collect evidence, open a transcript and expand **Add to outline** at the top.
 ## Mobile, preaching and optional church sync
 
 The downloadable HTML remains local. Open an outline and select **Preach** for adjustable text, section navigation and a screen wake request. The [Docker deployment guide](DEPLOY.md) covers the installable HTTPS version, offline caching, individual keys, the shared archive and private account data. No cloud provider is required.
+
+## YunoHost
+
+See [Native YunoHost installation](YUNOHOST.md) to use existing portal users, app permissions and server backups. The packaging manifest and lifecycle hooks are at the repository root. The Docker deployment retains its own key-based authentication.

@@ -1,0 +1,13 @@
+#!/bin/bash
+source ../settings/scripts/_common.sh
+source /usr/share/yunohost/helpers
+
+ynh_script_progression "Restoring Sermon Atlas..."
+ynh_restore "$install_dir"
+chown "$app:$app" "$install_dir" "$data_dir"
+chmod 700 "$data_dir"
+install -m 0600 -o "$app" -g "$app" ./snapshot.sqlite "$data_dir/atlas.sqlite"
+# Regenerate service configuration with the provisioned Node path.
+atlas_start
+ynh_config_add_nginx
+ynh_script_progression "Restoration completed"

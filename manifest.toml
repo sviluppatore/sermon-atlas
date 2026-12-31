@@ -1,0 +1,42 @@
+packaging_format = 2
+id = "sermonatlas"
+name = "Sermon Atlas"
+description.en = "Explore sermon transcripts, trace Scripture references and prepare private preaching outlines"
+version = "1.0.0~ynh1"
+maintainers = []
+
+[upstream]
+license = "non-free"
+code = "https://github.com/sviluppatore/sermon-atlas"
+
+[integration]
+yunohost = ">= 12.1.17"
+helpers_version = "2.1"
+architectures = ["amd64", "arm64"]
+multi_instance = false
+ldap = false
+sso = true
+disk = "250M"
+ram.build = "256M"
+ram.runtime = "512M"
+
+[install.domain]
+type = "domain"
+
+[install.init_main_permission]
+type = "user"
+ask.en = "Which existing YunoHost user should have initial archive access?"
+
+[resources.system_user]
+
+[resources.install_dir]
+
+[resources.data_dir]
+
+[resources.permissions]
+main.url = "/"
+main.auth_header = true
+main.protected = true
+
+[resources.nodejs]
+version = "24"

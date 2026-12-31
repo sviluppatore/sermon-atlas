@@ -1,0 +1,1 @@
+Search sermons, explore connections and prepare outlines on desktop or mobile. The archive is shared among authorized YunoHost users. Notes, bookmarks, tags and outlines are personal. All authorized users may edit the archive.

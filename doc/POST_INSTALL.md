@@ -1,0 +1,1 @@
+Open Sermon Atlas through the portal as the selected user. Grant other trusted users the Sermon Atlas permission. All allowed accounts can edit the shared archive. On the first device, restore any private backup before using Church sync. Keep offline reopening disabled on shared hardware.
