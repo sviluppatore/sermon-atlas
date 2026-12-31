@@ -61,7 +61,11 @@ themePicker.onchange=()=>{
 systemDark.addEventListener('change',applyTheme)
 applyTheme()
 </script>
-<main><details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
+<main><details hidden id=syncPanel><summary>Church sync · <span id=syncMessage role=status>Local only</span></summary>
+<p>Use a private browser profile. Everyone in the archive can see transcripts and sermon details. Personal notes, tags and drafts sync under your own key. Disconnecting keeps local data.</p>
+<div class=row><input id=accessKey aria-label="Access key" type=password autocomplete=off placeholder="Church access key"><button class=on onclick="syncNow()">Sync now</button><button onclick="disconnect()">Disconnect</button></div>
+<label><input type=checkbox id=autoSync> Sync every minute while this tab is active and idle</label></details>
+<details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
 <details id=advanced oninput="render()"><summary>More filters · dates, speaker, series and primary passage</summary><div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
@@ -185,6 +189,9 @@ $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
 copy.querySelectorAll('[data-hosted]').forEach(el=>el.remove())
 copy.querySelector('#installHelp').hidden=true
+copy.querySelector('#syncPanel').hidden=true
+copy.querySelector('#syncMessage').textContent='Local only'
+copy.querySelector('#accessKey').removeAttribute('value')
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
 for(const id of ['sermonPage','speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}

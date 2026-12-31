@@ -61,7 +61,11 @@ themePicker.onchange=()=>{
 systemDark.addEventListener('change',applyTheme)
 applyTheme()
 </script>
-<main><details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
+<main><details hidden id=syncPanel><summary>Church sync · <span id=syncMessage role=status>Local only</span></summary>
+<p>Use a private browser profile. Everyone in the archive can see transcripts and sermon details. Personal notes, tags and drafts sync under your own key. Disconnecting keeps local data.</p>
+<div class=row><input id=accessKey aria-label="Access key" type=password autocomplete=off placeholder="Church access key"><button class=on onclick="syncNow()">Sync now</button><button onclick="disconnect()">Disconnect</button></div>
+<label><input type=checkbox id=autoSync> Sync every minute while this tab is active and idle</label></details>
+<details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
 <details id=advanced oninput="render()"><summary>More filters · dates, speaker, series and primary passage</summary><div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
@@ -126,6 +130,134 @@ let b=m[2].toLowerCase().replace(/^psalms$/,'psalm'),key=(m[1]||'')+b[0].toUpper
 for(let k of m[4]?[key,key+':'+m[4]]:[key])if(!tags.has(k))tags.set(k,m.index)}
 for(let [k,v] of Object.entries(themes)){let m=body.match(new RegExp('\\b('+v+')\\b','i'));if(m)tags.set(k,m.index)}
 return {name,rows,offset,tags,body,lower:body.toLowerCase()}}
+// Optional same-origin sync. The key is kept only in this tab.
+let syncBase=null,sessionKey='',syncBusy=false
+const hosted=!!document.querySelector('meta[name=atlas-hosted]')&&isSecureContext&&/^https?:$/.test(location.protocol)
+function syncMessage(text){$('syncMessage').textContent=text}
+function separateLibrary(){
+ const personal={files:[],outlines:drafts(),separate:library.separate||[]}
+ const sermons=library.sermons.map(s=>{
+  const meta={}
+  for(const k of Object.keys(fields))if(s.meta[k]!==undefined)meta[k]=s.meta[k]
+  return {id:s.id,meta,sources:s.sources.map(f=>{
+   const {id,name,rows,raw,ranges,annotations,reviews}=f
+   if(raw!==undefined||ranges.length||annotations?.length||reviews?.length||s.labels.length)
+    personal.files.push({id,labels:s.labels,raw,ranges,annotations,reviews})
+   return {id,name,rows}
+  })}
+ })
+ personal.files.sort((a,b)=>a.id.localeCompare(b.id))
+ return {archive:{version:1,sermons},personal}
+}
+function combine(archive,personal){
+ const files=new Map(personal.files.map(f=>[f.id,f]))
+ for(const s of archive.sermons){
+  s.labels=[]
+  for(const f of s.sources){
+   const entry=files.get(f.id)
+   if(!entry)continue
+   files.delete(f.id)
+   s.labels.push(...entry.labels)
+   for(const k of ['raw','ranges','annotations','reviews'])if(entry[k]!==undefined)f[k]=entry[k]
+  }
+  s.labels=labels(s.labels.join(','))
+ }
+ if(files.size)throw Error('Some personal entries refer to missing sources. Back up both devices before continuing.')
+ return validate({...archive,outlines:personal.outlines,separate:personal.separate})
+}
+async function digest(doc){
+ const bytes=new TextEncoder().encode(JSON.stringify(doc))
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).join('-')
+}
+async function requestLibrary(key,data){
+ const res=await fetch('/api/library',{
+  method:data?'PUT':'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000),
+  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  body:data?JSON.stringify(data):undefined
+ })
+ if(!res.ok)throw Error(({401:'Check your access key.',409:'The archive changed during sync. Try again.',413:'Library exceeds the upload limit.',422:'Archive update refused. Existing source text must be preserved.'})[res.status]||'Check the server and HTTPS proxy.')
+ return res.json()
+}
+function disconnect(){
+ sessionKey=''
+ $('accessKey').value=''
+ $('autoSync').checked=false
+ syncMessage('Disconnected. Your local library stays on this device.')
+}
+async function syncNow(auto=false){
+ if(syncBusy||!hosted)return
+ const key=$('accessKey').value.trim()||sessionKey
+ if(!key){syncMessage('Enter the key issued by the church administrator.');return}
+ if(saveTimer)persist()
+ await pending
+ if(!storage||unsaved){syncMessage('Local storage unavailable or out of date. Back up before reloading.');return}
+ syncBusy=true
+ syncMessage('Checking the church archive…')
+ const before=revision
+ try{
+  const remote=await requestLibrary(key)
+  if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work in progress. Sync again when finished.')
+  if(syncBase&&syncBase.account!==remote.account)throw Error('This browser is linked to another account. Use a separate browser profile.')
+  const local=separateLibrary()
+  const empty={files:[],separate:[],outlines:[]}
+  const account=remote.account
+  let archive=local.archive,personal=local.personal
+  if(!syncBase){
+   if(!confirm('Connect this browser to '+account+'? Use a private device. Transcripts, filenames, sermon details and grouping are shared with the church. Notes, tags, reviews, raw files and outlines go to your personal server record. Server administrators can access both.'))throw Error('Cancelled.')
+   if(remote.archive?.sermons.length){
+    if(library.sermons.length||drafts().length){
+     if(!confirm('The church archive already exists. Replace this local library and private drafts with the server copy? Cancel and use Backup JSON first to preserve local work.'))throw Error('Cancelled.')
+    }
+    archive=remote.archive
+    personal=remote.personal||empty
+   }else if(remote.personal){
+    if(!confirm('Load the private server copy in place of local drafts?'))throw Error('Cancelled.')
+    personal=remote.personal
+   }
+  }else{
+   for(const [n,field] of ['archive','personal'].entries()){
+    if(remote.revision[n]===syncBase.revision[n])continue
+    if(!remote[field]||remote.revision[n]<syncBase.revision[n])throw Error('Server history changed. Keep a backup and contact your administrator.')
+    const dirty=await digest(local[field])!==syncBase[field]
+    if(dirty&&JSON.stringify(local[field])!==JSON.stringify(remote[field])){
+     if(auto||!confirm('Conflicting '+field+' edits. Cancel to back up first. OK discards your conflicting local edits and loads the server version.'))throw Error('Conflict. Automatic sync paused. Back up locally before resolving.')
+    }
+    if(n===0)archive=remote.archive
+    else personal=remote.personal
+   }
+  }
+  const next=combine(structuredClone(archive),personal)
+  const base={account,archive:await digest(archive),personal:await digest(personal)}
+  if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work changed. Try again.')
+  const send=JSON.stringify(archive)!==JSON.stringify(remote.archive)||JSON.stringify(personal)!==JSON.stringify(remote.personal)
+  const updated=send?await requestLibrary(key,{archive,personal,revision:remote.revision}):remote
+  if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work changed during sync. Sync again.')
+  const refreshed=archive!==local.archive||personal!==local.personal
+  syncBase={...base,revision:updated.revision}
+  sessionKey=key
+  $('accessKey').value=''
+  if(refreshed){
+   library=next
+   outlineIndex=0
+   mode=0
+   db=project()
+   init()
+  }
+  if(send||refreshed||!auto){persist();await pending}
+  if(unsaved)throw Error('Check local storage before closing.')
+  syncMessage('Synced as '+account+' · '+new Date().toLocaleTimeString())
+ }catch(error){
+  if(navigator.onLine)$('autoSync').checked=false
+  syncMessage(error instanceof TypeError?'Cannot reach the server. Local data retained.':error.message)
+ }finally{syncBusy=false}
+}
+if(hosted){
+ $('syncPanel').hidden=false
+ setInterval(()=>{
+  if(sessionKey&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
+ },60000)
+}
+
 let slide=0,readingSize=30,wake=null
 function preach(n=0){
  const o=draft()
@@ -1015,6 +1147,9 @@ $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
 copy.querySelectorAll('[data-hosted]').forEach(el=>el.remove())
 copy.querySelector('#installHelp').hidden=true
+copy.querySelector('#syncPanel').hidden=true
+copy.querySelector('#syncMessage').textContent='Local only'
+copy.querySelector('#accessKey').removeAttribute('value')
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
 for(const id of ['sermonPage','speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
@@ -1046,7 +1181,7 @@ function writeLibrary(){
   tx.oncomplete=()=>{revision=next;resolve()}
   read.onsuccess=()=>{
    if((read.result?.revision??null)!==revision){tx.abort();return}
-   try{store.put({revision:next,library},locationKey)}
+   try{store.put({revision:next,library,syncBase},locationKey)}
    catch{tx.abort()}
   }
  })
@@ -1079,6 +1214,7 @@ async function start(){
   if(stored){
    const saved=validate(stored.library)
    revision=stored.revision
+   syncBase=stored.syncBase||null
    if((library.sermons.length||drafts().length)&&JSON.stringify(saved)!==JSON.stringify(library)){
     if(confirm('This copy differs from browser storage. OK opens the browser library. Cancel opens the embedded copy in memory without overwriting stored changes.')){
      library=saved

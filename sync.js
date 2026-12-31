@@ -1,0 +1,127 @@
+// Optional same-origin sync. The key is kept only in this tab.
+let syncBase=null,sessionKey='',syncBusy=false
+const hosted=!!document.querySelector('meta[name=atlas-hosted]')&&isSecureContext&&/^https?:$/.test(location.protocol)
+function syncMessage(text){$('syncMessage').textContent=text}
+function separateLibrary(){
+ const personal={files:[],outlines:drafts(),separate:library.separate||[]}
+ const sermons=library.sermons.map(s=>{
+  const meta={}
+  for(const k of Object.keys(fields))if(s.meta[k]!==undefined)meta[k]=s.meta[k]
+  return {id:s.id,meta,sources:s.sources.map(f=>{
+   const {id,name,rows,raw,ranges,annotations,reviews}=f
+   if(raw!==undefined||ranges.length||annotations?.length||reviews?.length||s.labels.length)
+    personal.files.push({id,labels:s.labels,raw,ranges,annotations,reviews})
+   return {id,name,rows}
+  })}
+ })
+ personal.files.sort((a,b)=>a.id.localeCompare(b.id))
+ return {archive:{version:1,sermons},personal}
+}
+function combine(archive,personal){
+ const files=new Map(personal.files.map(f=>[f.id,f]))
+ for(const s of archive.sermons){
+  s.labels=[]
+  for(const f of s.sources){
+   const entry=files.get(f.id)
+   if(!entry)continue
+   files.delete(f.id)
+   s.labels.push(...entry.labels)
+   for(const k of ['raw','ranges','annotations','reviews'])if(entry[k]!==undefined)f[k]=entry[k]
+  }
+  s.labels=labels(s.labels.join(','))
+ }
+ if(files.size)throw Error('Some personal entries refer to missing sources. Back up both devices before continuing.')
+ return validate({...archive,outlines:personal.outlines,separate:personal.separate})
+}
+async function digest(doc){
+ const bytes=new TextEncoder().encode(JSON.stringify(doc))
+ return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).join('-')
+}
+async function requestLibrary(key,data){
+ const res=await fetch('/api/library',{
+  method:data?'PUT':'GET',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000),
+  headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+  body:data?JSON.stringify(data):undefined
+ })
+ if(!res.ok)throw Error(({401:'Check your access key.',409:'The archive changed during sync. Try again.',413:'Library exceeds the upload limit.',422:'Archive update refused. Existing source text must be preserved.'})[res.status]||'Check the server and HTTPS proxy.')
+ return res.json()
+}
+function disconnect(){
+ sessionKey=''
+ $('accessKey').value=''
+ $('autoSync').checked=false
+ syncMessage('Disconnected. Your local library stays on this device.')
+}
+async function syncNow(auto=false){
+ if(syncBusy||!hosted)return
+ const key=$('accessKey').value.trim()||sessionKey
+ if(!key){syncMessage('Enter the key issued by the church administrator.');return}
+ if(saveTimer)persist()
+ await pending
+ if(!storage||unsaved){syncMessage('Local storage unavailable or out of date. Back up before reloading.');return}
+ syncBusy=true
+ syncMessage('Checking the church archive…')
+ const before=revision
+ try{
+  const remote=await requestLibrary(key)
+  if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work in progress. Sync again when finished.')
+  if(syncBase&&syncBase.account!==remote.account)throw Error('This browser is linked to another account. Use a separate browser profile.')
+  const local=separateLibrary()
+  const empty={files:[],separate:[],outlines:[]}
+  const account=remote.account
+  let archive=local.archive,personal=local.personal
+  if(!syncBase){
+   if(!confirm('Connect this browser to '+account+'? Use a private device. Transcripts, filenames, sermon details and grouping are shared with the church. Notes, tags, reviews, raw files and outlines go to your personal server record. Server administrators can access both.'))throw Error('Cancelled.')
+   if(remote.archive?.sermons.length){
+    if(library.sermons.length||drafts().length){
+     if(!confirm('The church archive already exists. Replace this local library and private drafts with the server copy? Cancel and use Backup JSON first to preserve local work.'))throw Error('Cancelled.')
+    }
+    archive=remote.archive
+    personal=remote.personal||empty
+   }else if(remote.personal){
+    if(!confirm('Load the private server copy in place of local drafts?'))throw Error('Cancelled.')
+    personal=remote.personal
+   }
+  }else{
+   for(const [n,field] of ['archive','personal'].entries()){
+    if(remote.revision[n]===syncBase.revision[n])continue
+    if(!remote[field]||remote.revision[n]<syncBase.revision[n])throw Error('Server history changed. Keep a backup and contact your administrator.')
+    const dirty=await digest(local[field])!==syncBase[field]
+    if(dirty&&JSON.stringify(local[field])!==JSON.stringify(remote[field])){
+     if(auto||!confirm('Conflicting '+field+' edits. Cancel to back up first. OK discards your conflicting local edits and loads the server version.'))throw Error('Conflict. Automatic sync paused. Back up locally before resolving.')
+    }
+    if(n===0)archive=remote.archive
+    else personal=remote.personal
+   }
+  }
+  const next=combine(structuredClone(archive),personal)
+  const base={account,archive:await digest(archive),personal:await digest(personal)}
+  if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work changed. Try again.')
+  const send=JSON.stringify(archive)!==JSON.stringify(remote.archive)||JSON.stringify(personal)!==JSON.stringify(remote.personal)
+  const updated=send?await requestLibrary(key,{archive,personal,revision:remote.revision}):remote
+  if(before!==revision||unsaved||document.querySelector('dialog[open]'))throw Error('Local work changed during sync. Sync again.')
+  const refreshed=archive!==local.archive||personal!==local.personal
+  syncBase={...base,revision:updated.revision}
+  sessionKey=key
+  $('accessKey').value=''
+  if(refreshed){
+   library=next
+   outlineIndex=0
+   mode=0
+   db=project()
+   init()
+  }
+  if(send||refreshed||!auto){persist();await pending}
+  if(unsaved)throw Error('Check local storage before closing.')
+  syncMessage('Synced as '+account+' · '+new Date().toLocaleTimeString())
+ }catch(error){
+  if(navigator.onLine)$('autoSync').checked=false
+  syncMessage(error instanceof TypeError?'Cannot reach the server. Local data retained.':error.message)
+ }finally{syncBusy=false}
+}
+if(hosted){
+ $('syncPanel').hidden=false
+ setInterval(()=>{
+  if(sessionKey&&$('autoSync').checked&&navigator.onLine&&!document.hidden&&!unsaved&&!document.querySelector('dialog[open]')&&!document.activeElement.matches('input,textarea,select'))syncNow(true)
+ },60000)
+}

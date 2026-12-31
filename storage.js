@@ -26,7 +26,7 @@ function writeLibrary(){
   tx.oncomplete=()=>{revision=next;resolve()}
   read.onsuccess=()=>{
    if((read.result?.revision??null)!==revision){tx.abort();return}
-   try{store.put({revision:next,library},locationKey)}
+   try{store.put({revision:next,library,syncBase},locationKey)}
    catch{tx.abort()}
   }
  })
@@ -59,6 +59,7 @@ async function start(){
   if(stored){
    const saved=validate(stored.library)
    revision=stored.revision
+   syncBase=stored.syncBase||null
    if((library.sermons.length||drafts().length)&&JSON.stringify(saved)!==JSON.stringify(library)){
     if(confirm('This copy differs from browser storage. OK opens the browser library. Cancel opens the embedded copy in memory without overwriting stored changes.')){
      library=saved
