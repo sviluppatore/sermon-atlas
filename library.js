@@ -35,7 +35,7 @@ function project(){
 }
 function changed(){
  db=project()
- note=note||''
+ persist()
  init()
 }
 function downloadFile(name,text,type){

@@ -42,3 +42,15 @@ with sync_playwright() as pw:
     assert "Line 3" in page.inner_text("#cue .focus")
     page.click("#close")
     assert not errors,errors
+    page.wait_for_function("!unsaved")
+    page.reload()
+    page.wait_for_selector("article .link")
+    assert download("#backup")==backup
+    page.evaluate("storage.close()")
+    upload("#files","C.txt","Test")
+    page.wait_for_function("storageStatus && document.querySelector('#storage').textContent.includes('tab only')")
+    assert page.evaluate("unsaved && db.length===3")
+    page.evaluate("unsaved=false")
+    page.reload()
+    page.wait_for_selector("article .link")
+    assert download("#backup")==backup

@@ -33,8 +33,8 @@ applyTheme()
 </script>
 <main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
-<p><small>Backups and saved copies contain private transcript text. Store them securely.</small></p><nav id=tabs></nav><p id=status role=status></p><section id=out></section>
-<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. Each imported file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Files stay in this browser tab. Save an offline copy before closing to keep your collection. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<p id=storage role=status>Opening library…</p><p><small>Backups and saved copies contain private transcript text. Store them securely.</small></p><nav id=tabs></nav><p id=status role=status></p><section id=out></section>
+<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. Each imported file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
 <script>/*LIB*/</script>
 <script type=application/json id=data>[]</script>
@@ -115,7 +115,7 @@ if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
 $('tabs').innerHTML=['Library','Scripture map','Themes'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="q.value=filter.value=note=\'\';render()">Clear filters</button>'
 let ids=db.map((d,i)=>i).filter(i=>(!key||db[i].tags.has(key))&&(db[i].lower.includes(term)||db[i].name.toLowerCase().includes(term)))
-$('status').textContent=note+(db.length?ids.length+' of '+db.length+' transcripts · Save a copy to keep your changes.':'')
+$('status').textContent=note+(db.length?ids.length+' of '+db.length+' transcripts':'')
 let html='',count=ids.length
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode){
@@ -137,7 +137,8 @@ $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
-for(const id of ['out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
+for(const id of ['storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
-init()
+/*STORAGE*/
+start()
 </script></html>
