@@ -89,3 +89,31 @@ with sync_playwright() as pw:
     assert p.input_value('#kind')=='Illustration'
     assert not errors,errors
     print("Exploration and research checks passed")
+    p.click('#close')
+    p.select_option('#answers select','1')
+    assert '1 of 1' in p.inner_text('#reviewStats')
+    with p.expect_download() as event:p.click('text=Export private reviews')
+    item=json.loads(event.value.path().read_text())[0]
+    assert item['source']=='C.txt' and item['excerpt']=='I remember a trip to the mountains.'
+    p.once("dialog",lambda d:d.accept())
+    with p.expect_download() as event:p.click('text=Share JSON')
+    assert 'reviews' not in event.value.path().read_text()
+    p.wait_for_function('!unsaved')
+    p.reload()
+    p.click('#tabs button:text("Research")')
+    assert '1 of 1' in p.inner_text('#reviewStats')
+    p.evaluate("""()=>{
+     for (const [name,text] of [['D','Forgiveness bridges broken relationships'],['E','Forgiveness heals broken relationships'],['F','Restoring broken relationships'],['G','Mercy '+'light '.repeat(200)+'reconciliation']]){
+      library.sermons.push(sermon(source(name+'.txt',parse(name+'.txt',text))))
+     }
+     changed()
+    }""")
+    p.fill('#question','mercy and reconciliation')
+    p.click('text=Find evidence')
+    assert 'Insufficient evidence' in p.inner_text('#answers')
+    p.fill('#question','forgiveness')
+    p.click('text=Find evidence')
+    assert 'Restoring broken relationships' in p.inner_text('#answers')
+    assert 'incomplete evidence' in p.inner_text('#answers')
+    assert not errors,errors
+    print('Review export, long transcripts and related vocabulary passed')

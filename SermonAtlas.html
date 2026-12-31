@@ -119,7 +119,7 @@ const conceptSets=[
 const concepts=new Map()
 for(const set of conceptSets)for(const word of set.split(' '))concepts.set(word,set.split(' ')[0])
 const ignoreWords=new Set(('a an and any are as at be been being but by can could did do does for from had has have he her here him his how i if in into is it its me my not of on or our she so than that the their them there these they this those through to us was we were what when where which who why will with would you your '+
- 'about also am all some more very just like then what s t re ve ll preached preach preaching say said spoke speak talk talked teach taught taught shared share mentioned mention discuss discussed sermon sermons last latest recently connect connected relate related between find show example examples ever please passage passages scripture text link linked illustration illustrations story stories use used').split(' '))
+ 'about also am all some more very just like then what s t re ve ll preached preach preaching say said spoke speak talk talked teach taught taught shared share mentioned mention discuss discussed sermon sermons last latest recently connect connected relate related between find show example examples ever please passage passages scripture text link linked illustration illustrations story stories use used talked teaching talking connection connections discussing saying said tell tells taught previously sermon preached referenced reference recently focus focused explain explained address addressed').split(' '))
 function terms(text){
  const words=text.toLowerCase().replace(/make peace|restore relationships?|restoring relationships?/g,'reconciliation').match(/[\p{L}\p{N}]+/gu)||[]
  return new Set(words.filter(x=>!ignoreWords.has(x)).map(x=>concepts.get(x)||x))
@@ -129,7 +129,7 @@ let question='',stories=false,researchResults=null
 function researchPanel(){
  return '<h2>Research</h2><p>Ask a question about the filtered sermons. Clear the library search above to search all wording.</p>'+
  '<form class=row onsubmit="event.preventDefault();ask(false)"><input id=question style="flex:1;min-width:180px" aria-label="Research question" placeholder="Where did I connect forgiveness with reconciliation?" value="'+esc(question)+'"><button class=on>Find evidence</button><button type=button onclick="ask(true)">Suggest illustrations</button></form>'+
- '<p><small>Local search uses English word groups and nearby vocabulary. Quotes are transcript rows. Suggested connections require review.</small></p><section id=answers aria-live=polite></section>'
+ '<p><small>Local search uses English word groups and nearby vocabulary. Quotes are transcript rows. Suggested connections require review.</small></p><div id=reviewStats>'+reviewSummary()+'</div><section id=answers aria-live=polite></section>'
 }
 function windowsFor(ids){
  const docs=[]
@@ -137,8 +137,19 @@ function windowsFor(ids){
   const rows=db[k].rows
   for(let start=0;start<rows.length;){
    let end=start,text=rows[start][1]
+   // Some TXT files contain a whole sermon on one line. Preserve the row
+   // citation but restrict matches to overlapping local windows.
+   if(text.length>750){
+    for(let pos=0;pos<text.length;pos+=420){
+     const excerpt=text.slice(pos,pos+650)
+     docs.push({k,start,end,excerpt,words:terms(excerpt),story:storyPattern.test(excerpt)})
+     if(pos+650>=text.length)break
+    }
+    start++
+    continue
+   }
    while(end+1<rows.length&&end-start<9&&text.length<420&&text.length+rows[end+1][1].length<750)text+=' '+rows[++end][1]
-   docs.push({k,start,end,words:terms(text),story:storyPattern.test(text)})
+   docs.push({k,start,end,excerpt:rows.slice(start,end+1).map(x=>x[1]).join('\n'),words:terms(text),story:storyPattern.test(text)})
    start+=Math.max(1,Math.ceil((end-start+1)*0.6))
   }
  }
@@ -169,7 +180,10 @@ function ask(illustrations){
   .map(([w,n])=>[w,n*idf(w)]).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([w])=>w)
  for(const doc of docs){
   doc.near=related.filter(w=>doc.words.has(w))
-  doc.score=doc.hits.length*100+doc.hits.reduce((s,w)=>s+idf(w),0)+doc.near.length
+  // Cosine similarity to a sparse context vector learned from this collection.
+  const norm=Math.sqrt([...doc.words].reduce((sum,w)=>sum+idf(w)**2,0))
+  const overlap=doc.near.reduce((sum,w)=>sum+context.get(w)*idf(w)**2,0)
+  doc.score=overlap/(norm||1)+doc.hits.length/(norm||1)
  }
  const recent=/\b(last|latest|recent|recently|when)\b/i.test(question)
  const dated=doc=>db[doc.k].s.meta.date||''
@@ -186,6 +200,7 @@ function ask(illustrations){
  showAnswers(10)
 }
 function showAnswers(max){
+ researchResults.displayed=[]
  const {full,partial,related,recent,query}=researchResults
  const first=full[0],date=first&&db[first.k].s.meta.date
  const summary=!first?'Insufficient evidence. No excerpt matched all requested concepts'+(stories?' with a story cue':'')+'.':
@@ -201,8 +216,8 @@ function showAnswers(max){
   for(const d of list.slice(0,max)){
    const src=db[d.k]
    html+='<article><small>'+esc(src.s.meta.date||'Undated')+'</small><h3>'+esc(displayTitle(src))+'</h3><small>'+esc(d.hits.length?'Matched · '+d.hits.join(', '):d.near.length?'Related words · '+d.near.join(', '):'Story cue')+'</small>'+
-    '<blockquote>'+esc(quote(src.f,d))+'</blockquote>'+citation(d.k,d.start,d.end)+
-    ' <button class=tag onclick="capture('+d.k+','+d.start+','+d.end+')">'+(stories?'Save as illustration':'Bookmark excerpt')+'</button></article>'
+    '<blockquote>'+esc(d.excerpt)+'</blockquote>'+citation(d.k,d.start,d.end)+
+    ' <button class=tag onclick="capture('+d.k+','+d.start+','+d.end+')">'+(stories?'Save as illustration':'Bookmark excerpt')+'</button>'+reviewControl(d)+'</article>'
   }
  }
  if(Math.max(full.length,partial.length)>max)html+='<button onclick="showAnswers('+(max+10)+')">Show more</button>'
@@ -218,6 +233,34 @@ function capture(k,start,end){
  $('entryEnd').value=end+1
  $('kind').value=stories?'Illustration':'Bookmark'
  $('memo').focus()
+}
+
+// Review judgments travel only with the private library and explicit review export.
+const judgments=['Unrated','Supports the question','Related only','Incorrect citation']
+function reviewList(){
+ return db.flatMap(({f})=>(f.reviews||[]).map(r=>({...r,source:f.name,sourceId:f.id,from:f.rows[r.start][0],through:f.rows[r.end][0]})))
+}
+function reviewSummary(){
+ const list=reviewList(),count=list.filter(x=>x.rating===1).length
+ return list.length?'<p>Reviewed across this library · '+count+' of '+list.length+' marked supportive ('+Math.round(100*count/list.length)+'%). This measures only rated results. <button class=link onclick="exportReviews()">Export private reviews</button></p>':''
+}
+function exportReviews(){
+ downloadFile('Private citation reviews.json',JSON.stringify(reviewList(),null,2),'application/json')
+}
+function sameReview(r,d){
+ return r.start===d.start&&r.end===d.end&&r.question===question&&r.stories===stories&&r.excerpt===d.excerpt
+}
+function reviewControl(d){
+ const existing=db[d.k].f.reviews?.find(r=>sameReview(r,d))
+ const n=researchResults.displayed.push(d)-1
+ return '<p><label>Review citation <select onchange="rate('+n+',Number(this.value))">'+judgments.map((label,j)=>'<option value="'+j+'" '+(existing?.rating===j?'selected':'')+'>'+label+'</option>').join('')+'</select></label></p>'
+}
+function rate(n,rating){
+ const d=researchResults.displayed[n],f=db[d.k].f
+ f.reviews=(f.reviews||[]).filter(r=>!sameReview(r,d))
+ if(rating)f.reviews.push({question,stories,rating,start:d.start,end:d.end,excerpt:d.excerpt})
+ persist()
+ $('reviewStats').innerHTML=reviewSummary()
 }
 
 let focusId=''
@@ -266,6 +309,10 @@ function connections(ids){
 const kinds=['Note','Bookmark','Illustration']
 let shelf='All'
 function checkAnnotations(f,check){
+ if(f.reviews!==undefined)check(Array.isArray(f.reviews)&&f.reviews.every(r=>
+  r&&typeof r.question==='string'&&typeof r.stories==='boolean'&&[1,2,3].includes(r.rating)&&
+  Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.end>=r.start&&r.end<f.rows.length&&
+  typeof r.excerpt==='string'&&r.excerpt.length>0&&quote(f,r).includes(r.excerpt)))
  if(f.annotations===undefined)return
  check(Array.isArray(f.annotations)&&f.annotations.every(a=>a&&kinds.includes(a.kind)&&typeof a.note==='string'&&Number.isInteger(a.start)&&Number.isInteger(a.end)&&a.start>=0&&a.end>=a.start&&a.end<f.rows.length))
 }

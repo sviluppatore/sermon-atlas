@@ -1,6 +1,10 @@
 const kinds=['Note','Bookmark','Illustration']
 let shelf='All'
 function checkAnnotations(f,check){
+ if(f.reviews!==undefined)check(Array.isArray(f.reviews)&&f.reviews.every(r=>
+  r&&typeof r.question==='string'&&typeof r.stories==='boolean'&&[1,2,3].includes(r.rating)&&
+  Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.end>=r.start&&r.end<f.rows.length&&
+  typeof r.excerpt==='string'&&r.excerpt.length>0&&quote(f,r).includes(r.excerpt)))
  if(f.annotations===undefined)return
  check(Array.isArray(f.annotations)&&f.annotations.every(a=>a&&kinds.includes(a.kind)&&typeof a.note==='string'&&Number.isInteger(a.start)&&Number.isInteger(a.end)&&a.start>=0&&a.end>=a.start&&a.end<f.rows.length))
 }
