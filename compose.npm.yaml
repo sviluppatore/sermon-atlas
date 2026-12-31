@@ -1,0 +1,9 @@
+services:
+  atlas:
+    networks:
+      npm:
+        aliases: [sermon-atlas]
+networks:
+  npm:
+    external: true
+    name: ${NPM_NETWORK:?Set NPM_NETWORK to the existing Nginx Proxy Manager network}

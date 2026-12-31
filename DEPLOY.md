@@ -1,5 +1,6 @@
 # Church deployment on an existing Docker host
 
+Using **Nginx Proxy Manager**? Start with the [NPM setup guide](NGINX-PROXY-MANAGER.md) for steps 1 and 2, then return here for account provisioning.
 Use the Docker guest already running under Proxmox. No changes to the hypervisor are needed. The Node 24 service serves the installable app and a SQLite database. It expects a dedicated HTTPS hostname at the root path. It has no third-party API or external database dependency.
 
 ## 1. Launch the service

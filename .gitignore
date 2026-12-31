@@ -10,3 +10,5 @@ Sermon outline*.md
 
 .env
 *.sqlite*
+
+compose.override.yaml
