@@ -1,0 +1,83 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Sermon Atlas</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#193b36;font:16px/1.55 system-ui}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:20px 6%;background:#153d36;color:white}strong{font:26px Georgia;margin-right:auto}main{width:min(1100px,90%);margin:45px auto}h1,h2,h3{font:normal  clamp(36px,5vw,59px) Georgia;margin:0 0 16px}h2{font-size:30px}h3{font-size:23px;margin:8px 0}button,input,select{font:inherit;padding:10px 16px;border-radius:8px;background:white;border:1px solid #d7ded7;color:inherit;max-width:100%}button,select{cursor:pointer}button:hover,button.on{background:#21584c;color:white}header button{background:transparent;border-color:#79938b}header button:first-of-type{background:#f2ca87;color:#193b36}small,#status{color:#596c65}article,dialog{background:white;padding:24px;border:1px solid #deded4;border-radius:14px;margin:14px 0;overflow-wrap:anywhere}dialog{margin:auto;width:min(790px,95%);max-height:88vh;color:inherit}dialog::backdrop{background:#0c2927aa}#q{flex:1;min-width:190px;padding:16px}nav{margin:22px 0}nav button{border:0;background:transparent}.tag{font-size:14px;padding:5px 10px;background:#e7efe9;border:0;margin:3px}.ref{background:#faecd4}.link{padding:0;background:none;border:0;text-align:left;color:#19594d;text-decoration:underline;text-underline-offset:4px}mark,.focus{background:#ffedbc}#cue p{padding:9px;margin:0}#close{position:sticky;top:0;float:right}summary{cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}.grid article{margin:0}meter{width:100%;height:18px}#welcome{padding:6%;background:linear-gradient(110deg,#e2ece4,#f4ebd7)}#welcome p{max-width:600px}button:disabled{opacity:.5;cursor:default}
+</style>
+<header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button></header>
+<main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
+<div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
+<nav id=tabs></nav><p id=status role=status></p><section id=out></section>
+<details><summary>How indexing and privacy work</summary><p>Import ZIP or WebVTT files. Each file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Files stay in this browser tab. Save an offline copy before closing to keep your collection. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
+<script>/*LIB*/</script>
+<script type=application/json id=data>[]</script>
+<script>
+const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const themes={Prayer:'pray(?:s|er|ers|ed|ing)?',Grace:'grace|gracious',Faith:'faith|faithful|faithfulness',Forgiveness:'forgiv(?:e|en|eness|ing)|forgave',Hope:'hope|hoping',Love:'love|loved|loving',Mercy:'mercy|merciful',Discipleship:'disciples?|discipleship',Resurrection:'resurrection|risen',Salvation:'salvation|saved',Repentance:'repent|repentance|repented',Worship:'worship|worshipping',Justice:'justice|injustice',Peace:'peace|peaceful',Generosity:'generous|generosity',Baptism:'baptism|baptized',Suffering:'suffer(?:ing|ed|s)?',Joy:'joy|joyful'}
+const books='Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth Samuel Kings Chronicles Ezra Nehemiah Esther Job Psalms? Proverbs Ecclesiastes Song_of_Solomon Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John Acts Romans Corinthians Galatians Ephesians Philippians Colossians Thessalonians Timothy Titus Philemon Hebrews James Peter Jude Revelation'.split(' ').join('|').replaceAll('_',' ')
+const refs=new RegExp('\\b([123] )?('+books+') (?:chapter )?(\\d{1,3})(?:(?: *: *|,? +verses? +)(\\d{1,3}))?\\b','gi')
+function parse(raw){
+let rows=[],last=''
+for(let block of raw.replaceAll('\r','').split(/\n[ \t]*\n+/)){
+let m=block.match(/^(\d+(?::\d\d){1,2}[.,]\d+)\s*-->[^\n]*\n([\s\S]+)/m)
+if(!m)continue
+let t=m[2].replace(/<[^>]+>/g,'').replaceAll('&amp;','&').replaceAll('&lt;','<').replaceAll('&gt;','>').trim().split('\n')
+let end=t.at(-1);if(t.length>1&&t[0]===last)t.shift();last=end
+let line=t.join(' ').replace(/\s+/g,' ').trim()
+if(line)rows.push([m[1],line])
+}return rows}
+function index([name,rows]){
+let body='',offset=[],tags=new Map()
+for(let [time,t] of rows){offset.push(body.length);body+=t+' '}
+for(let m of body.matchAll(refs)){
+let b=m[2].toLowerCase().replace(/^psalms$/,'psalm'),key=(m[1]||'')+b[0].toUpperCase()+b.slice(1)+' '+m[3]
+for(let k of m[4]?[key,key+':'+m[4]]:[key])if(!tags.has(k))tags.set(k,m.index)}
+for(let [k,v] of Object.entries(themes)){let m=body.match(new RegExp('\\b('+v+')\\b','i'));if(m)tags.set(k,m.index)}
+return {name,rows,offset,tags,body,lower:body.toLowerCase()}}
+let db=JSON.parse($('data').textContent).map(index),keys=[],mode=0,limit=30,note=''
+function init(){
+keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
+$('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
+$('save').disabled=!db.length;render()}
+$('files').onchange=async e=>{
+let map=new Map(db.map(d=>[d.name,d])),bad=[],n=0
+function add(name,raw){let rows=parse(raw);if(!rows.length)return bad.push(name);map.set(name,index([name,rows]));n++}
+for(let file of e.target.files)try{
+if(/\.zip$/i.test(file.name)){
+let entries=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>/\.vtt$/i.test(f.name)&&!/(^|\/)(__MACOSX|\._)/.test(f.name)})
+for(let [name,bytes] of Object.entries(entries))add(name,new TextDecoder().decode(bytes))
+}else add(file.name,await file.text())
+}catch{bad.push(file.name)}
+db=[...map.values()];note=n+' imported. '+(bad.length?'Skipped '+bad.join(', ')+'. ':'');e.target.value='';$('q').value='';mode=0;init()}
+function pick(i){$('filter').value=keys[i];mode=0;render()}
+function chip(k){return '<button class="tag '+(themes[k]?'':'ref')+'" onclick="reader.close();pick('+keys.indexOf(k)+')">'+esc(k)+'</button>'}
+function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
+function render(more=false){
+if(!more)limit=30
+let term=$('q').value.trim().toLowerCase(),key=$('filter').value
+$('tabs').innerHTML=['Library','Scripture map','Themes'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="q.value=filter.value=note=\'\';render()">Clear filters</button>'
+let ids=db.map((d,i)=>i).filter(i=>(!key||db[i].tags.has(key))&&(db[i].lower.includes(term)||db[i].name.toLowerCase().includes(term)))
+$('status').textContent=note+(db.length?ids.length+' of '+db.length+' transcripts · Save a copy to keep your changes.':'')
+let html='',count=ids.length
+if(!db.length)html='<article id=welcome><h2>Start with your sermon captions</h2><p>Choose a ZIP archive or one or more .vtt files. Search what was said, explore shared passages and follow a timestamp back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
+else if(mode){
+let totals=new Map()
+for(let i of ids)for(let k of db[i].tags.keys())if(!!themes[k]===(mode===2))totals.set(k,(totals.get(k)||0)+1)
+let list=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{numeric:true}));count=list.length
+if(count)html='<p>Transcripts mentioning each '+(mode===2?'theme by keyword':'chapter or verse')+'. Select one to see the evidence.</p><div class=grid>'+list.slice(0,limit).map(([k,n])=>'<article><button class=link onclick="pick('+keys.indexOf(k)+')">'+esc(k)+'</button> · '+n+' / '+ids.length+'<meter value="'+n+'" max="'+ids.length+'"></meter></article>').join('')+'</div>'
+}else for(let i of ids.slice(0,limit)){
+let d=db[i],p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)||0,r=rowAt(d,pos),tags=[...d.tags.keys()]
+html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(d.name.split('/').pop().replace(/\.vtt$/i,'').replaceAll('_',' '))+'</h3><p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
+}
+$('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filters.</p>')+(count>limit?'<button onclick="limit+=30;render(true)">Show more</button>':'')}
+function readAt(i,r){
+let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[]
+if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j===r||hits.includes(j)?'focus':'')+'"><small>'+time+'</small> &nbsp;'+esc(t)+'</p>').join('')
+$('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
+$('q').oninput=$('filter').onchange=()=>render()
+$('save').onclick=()=>{
+let node=$('data'),old=node.textContent
+node.textContent=JSON.stringify(db.map(d=>[d.name,d.rows])).replaceAll('<','\\u003c')
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>',document.documentElement.outerHTML],{type:'text/html'}));a.download='My Sermon Atlas.html';a.click();node.textContent=old;setTimeout(()=>URL.revokeObjectURL(a.href),30000)}
+init()
+</script></html>
