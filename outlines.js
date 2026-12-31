@@ -82,7 +82,7 @@ function outlinePanel(){
  const help='<p><small>Private drafts · Starting from a transcript uses Markdown headings or spoken section cues. Without cues, the template links to the first row. Review and edit the suggested structure.</small></p>'
  if(!o)return '<article><h2>Sermon outlines</h2>'+buttons+help+'</article>'
  return buttons+help+'<div class=row><select id=draftSelect aria-label="Outline" onchange="outlineIndex=+this.value;render()">'+drafts().map((x,j)=>'<option value="'+j+'" '+(j===outlineIndex?'selected':'')+'>'+esc(x.title||'Untitled outline')+'</option>').join('')+
- '</select><button onclick="exportOutline()">Export Markdown</button><button class=link onclick="deleteOutline()">Delete outline</button></div>'+
+ '</select><button class=on onclick="preach()">Preach</button><button onclick="exportOutline()">Export Markdown</button><button class=link onclick="deleteOutline()">Delete outline</button></div>'+
  '<div class=plan oninput="writeDraft(event.target)" onchange="if(saveTimer)persist()"><article><label>Title<input id=draftTitle data-field=title value="'+esc(o.title)+'"></label><label>Scripture<input data-field=passage value="'+esc(o.passage)+'"></label><label>Central idea<textarea data-field=idea placeholder="What should listeners take away?">'+esc(o.idea)+'</textarea></label></article>'+
  '<p>Open any transcript and choose <b>Add to outline</b> to attach a quotation to a section.</p>'+
  o.parts.map((p,j)=>'<article><div class=row><b>Section '+(j+1)+'</b><button '+(!j?'disabled':'')+' onclick="movePart('+j+',-1)">Move up</button><button '+(j===o.parts.length-1?'disabled':'')+' onclick="movePart('+j+',1)">Move down</button><button class=link '+(o.parts.length===1?'disabled':'')+' onclick="movePart('+j+',0)">Remove</button></div>'+

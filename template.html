@@ -23,6 +23,26 @@ main{margin:24px auto}h1{font-size:clamp(30px,4vw,42px);margin:0}.heading{displa
 #out{margin:14px 0}#out>article{margin:10px 0}#out h3{overflow-wrap:anywhere}#q{padding:12px}#answers small,#reviewStats{overflow-wrap:anywhere}
 @media(max-width:680px){header strong{flex-basis:100%}header button,header select,#tabs button,#custom,#review,#manage{padding:8px;font-size:13px}#tabs button:last-child{margin-left:0}article{padding:16px}.row{gap:7px}#q{flex-basis:100%}.heading{margin-bottom:10px}#advanced input{width:100%}main{margin-top:16px}#out button{overflow-wrap:anywhere}}
 .plan input,.plan textarea{display:block;width:100%;margin:8px 0 16px}.plan input{font:22px Georgia}.plan article{border-left:4px solid #83a794}.plan label{font-size:14px}#clipTools{margin:14px 0}#clipTools select{margin:10px 0}#draftSelect,#outlineSource{max-width:min(100%,380px)}
+#pulpit{position:fixed;inset:0;margin:0;padding:12px;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;overflow:hidden}
+#pulpit[open]{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:12px}
+#pulpit .row{justify-content:space-between;gap:6px}#pulpit button{min-height:48px}
+#sermonPage{overflow:auto;font:30px/1.55 Georgia;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 3%;width:min(100%,40em);margin:auto;height:100%}
+#sermonPage h2{font-size:1.45em;margin:0.4em 0}#sermonPage small{font:0.7em system-ui}
+#installHelp{margin-bottom:12px}
+@media(max-width:900px),(pointer:coarse){
+header{gap:6px;padding:10px 4%}header strong{flex:1 0 48%;font-size:22px}header #theme{order:-1}header strong{order:-2}
+button,select,input,.tag,#tabs button,summary{min-height:44px;touch-action:manipulation}
+input,select,textarea,#custom,header select{font-size:16px}
+header button,#tabs button{flex:auto}
+#tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:5px}
+#tabs button{margin:0!important;background:#86a69821;border:1px solid #849e9455}
+#tabs button.on{background:#21584c;color:white}
+#tabs button:last-child{grid-column:span 2}
+#advanced summary{min-height:0}
+.row>*{min-width:0;max-width:100%}header button{min-width:0;padding:6px 10px}
+dialog:not(#pulpit){width:98%;padding:14px;max-height:94dvh}
+#awake{font-size:12px}#pulpit button{padding:7px 12px}#pulpit{padding-bottom:max(12px,env(safe-area-inset-bottom))}
+}
 </style>
 <header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button onclick="shareCopy()">Share JSON</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
 <script>
@@ -41,12 +61,13 @@ themePicker.onchange=()=>{
 systemDark.addEventListener('change',applyTheme)
 applyTheme()
 </script>
-<main><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
+<main><details hidden id=installHelp><summary>Install on this device · <span id=offlineState>HTTPS required for offline use</span></summary><p>In Safari use Share → Add to Home Screen. In Chrome use the menu → Install app or Add to Home screen. Open the installed app online once. Installed storage may be separate. Keep a backup.</p></details><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
 <details id=advanced oninput="render()"><summary>More filters · dates, speaker, series and primary passage</summary><div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
 <nav id=tabs></nav><p id=status role=status></p><section id=out></section>
 <details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. Saved HTML and backup JSON include full transcripts and private notes in plain text. Share JSON omits annotations, reviews, tags and raw files. Check the transcript and metadata for sensitive details before sharing.</p></details></main>
+<dialog id=pulpit aria-label="Preaching mode"><div class=row><button onclick="pulpit.close()">Exit</button><small id=awake></small><button aria-label="Smaller text" onclick="resizePage(-3)">A−</button><button aria-label="Larger text" onclick="resizePage(3)">A+</button></div><section id=sermonPage></section><div class=row><button id=prior onclick="preach(slide-1)">← Back</button><span id=sectionCount></span><button class=on id=following onclick="preach(slide+1)">Next →</button></div></dialog>
 <dialog id=matches><button onclick="this.closest('dialog').close()">Close</button><h2>Possible matches</h2><p>Same-path changes stay separate. Check the original wording and tagged excerpts before grouping.</p><div id=pairs></div></dialog>
 <dialog id=editor><form id=editForm><h2>Edit sermon</h2><div id=editFields></div><button class=on>Save changes</button> <button type=button onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
@@ -162,8 +183,10 @@ $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
+copy.querySelectorAll('[data-hosted]').forEach(el=>el.remove())
+copy.querySelector('#installHelp').hidden=true
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
-for(const id of ['speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
+for(const id of ['sermonPage','speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
 /*STORAGE*/
 start()
