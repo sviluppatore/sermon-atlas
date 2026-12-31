@@ -60,3 +60,7 @@ Choose **Outlines → New outline** even with an empty library. Enter a title, S
 To collect evidence, open a transcript and expand **Add to outline** at the top. Choose the draft and section, set the first and last row numbers and attach the excerpt. The source link reopens that range. Detaching a quote leaves the transcript intact.
 
 **Export Markdown** downloads only the current outline with its notes, quotations and source locations. Treat it as private. Backup JSON and saved HTML include all drafts. Share JSON omits them. Use the current app for restoring outline backups. Test the workflow with `python3 outline_test.py`.
+
+## Mobile, preaching and optional church sync
+
+The downloadable HTML remains local. Open an outline and select **Preach** for adjustable text, section navigation and a screen wake request. The [Docker deployment guide](DEPLOY.md) covers the installable HTTPS version, offline caching, individual keys, the shared archive and private account data. No cloud provider is required.

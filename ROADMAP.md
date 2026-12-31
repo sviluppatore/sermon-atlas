@@ -74,3 +74,7 @@ Explore semantic search, related ideas, illustration suggestions and natural-lan
 - Verify shared Scripture and theme counts, phrase search, correct timestamp or line, and surrounding text. Confirm HTML-like text stays inert.
 - Switch appearance modes, save an offline copy and reopen it without network access. Confirm every record remains searchable.
 - Rebuild from a clean checkout. Ensure the tracked app contains an empty data array and no personal content.
+
+## Mobile and hosting follow-up
+
+The outline editor, touch layouts, preaching view, installable app and optional multi-user sync are implemented. See DEPLOY.md. Run outline_test.py and mobile_test.py in addition to the earlier suites. Test first on a disposable deployment. Outstanding field checks include actual iOS and Android installation, the church proxy, backup recovery and pastor review of retrieved passages.
