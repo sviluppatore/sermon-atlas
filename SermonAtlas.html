@@ -1,8 +1,36 @@
 <!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Sermon Atlas</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f7f5ef;color:#193b36;font:16px/1.55 system-ui}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding:20px 6%;background:#153d36;color:white}strong{font:26px Georgia;margin-right:auto}main{width:min(1100px,90%);margin:45px auto}h1,h2,h3{font:normal  clamp(36px,5vw,59px) Georgia;margin:0 0 16px}h2{font-size:30px}h3{font-size:23px;margin:8px 0}button,input,select{font:inherit;padding:10px 16px;border-radius:8px;background:white;border:1px solid #d7ded7;color:inherit;max-width:100%}button,select{cursor:pointer}button:hover,button.on{background:#21584c;color:white}header button{background:transparent;border-color:#79938b}header button:first-of-type{background:#f2ca87;color:#193b36}small,#status{color:#596c65}article,dialog{background:white;padding:24px;border:1px solid #deded4;border-radius:14px;margin:14px 0;overflow-wrap:anywhere}dialog{margin:auto;width:min(790px,95%);max-height:88vh;color:inherit}dialog::backdrop{background:#0c2927aa}#q{flex:1;min-width:190px;padding:16px}nav{margin:22px 0}nav button{border:0;background:transparent}.tag{font-size:14px;padding:5px 10px;background:#e7efe9;border:0;margin:3px}.ref{background:#faecd4}.link{padding:0;background:none;border:0;text-align:left;color:#19594d;text-decoration:underline;text-underline-offset:4px}mark,.focus{background:#ffedbc}#cue p{padding:9px;margin:0}#close{position:sticky;top:0;float:right}summary{cursor:pointer}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:15px}.grid article{margin:0}meter{width:100%;height:18px}#welcome{padding:6%;background:linear-gradient(110deg,#e2ece4,#f4ebd7)}#welcome p{max-width:600px}button:disabled{opacity:.5;cursor:default}
+#theme{background:#153d36;color:white;border-color:#79938b;color-scheme:dark}
+.dark{color-scheme:dark}
+.dark body{background:#101c1a;color:#ebf3ed}
+.dark :is(article,dialog,input,select,button#close){background:#1c2c29;border-color:#49615b}
+.dark :is(small,#status,input::placeholder){color:#b6cdc4}
+.dark #welcome{background:linear-gradient(110deg,#203e36,#393427)}
+.dark .tag{background:#294c42}
+.dark .ref{background:#59452c}
+.dark .link{color:#9ae5c8}
+.dark :is(mark,.focus){background:#644d24;color:#fff4ce}
+.dark .focus small{color:#ffe2a2}
+.dark :is(nav button.on,main button:hover,dialog button:hover,#close:hover){background:#387462;color:white}
 </style>
-<header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button></header>
+<header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
+<script>
+const root=document.documentElement, themePicker=document.getElementById('theme')
+const systemDark=matchMedia('(prefers-color-scheme: dark)')
+themePicker.value=root.dataset.theme||'auto'
+try{themePicker.value=localStorage.getItem('atlas.theme')||themePicker.value}catch{}
+function applyTheme(){
+ root.dataset.theme=themePicker.value
+ root.classList.toggle('dark',themePicker.value==='dark'||(themePicker.value==='auto'&&systemDark.matches))
+}
+themePicker.onchange=()=>{
+ applyTheme()
+ try{localStorage.setItem('atlas.theme',themePicker.value)}catch{}
+}
+systemDark.addEventListener('change',applyTheme)
+applyTheme()
+</script>
 <main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <nav id=tabs></nav><p id=status role=status></p><section id=out></section>
