@@ -27,6 +27,7 @@ with sync_playwright() as pw:
     p.fill('#primary','Philippians')
     p.fill('#fromDate','2023-01-01')
     p.fill('#q','grace')
+    p.click('#moreTools')
     p.click('text=Timeline')
     assert '2023' in p.inner_text('#out') and '2024' not in p.inner_text('#out')
     p.click('text=Clear filters')
@@ -44,6 +45,7 @@ with sync_playwright() as pw:
     assert 'Philippians' in p.inner_text('#cue .focus')
     p.click('#close')
     assert not errors,errors
+    p.click('#moreTools')
     p.click('#tabs button:text("Connections")')
     assert 'Philippians 2:3' in p.inner_text('.edge:has-text("Mention · Philippians 2:3")')
     for k in range(2):
@@ -61,9 +63,10 @@ with sync_playwright() as pw:
     p.click('text=Notebook')
     assert 'PRIVATE <secret>' in p.inner_text('#out')
     assert 'make peace' in p.inner_text('blockquote')
-    for name,private in [('Backup JSON',True),('Share JSON',False),('Save offline copy',True)]:
+    for name,private in [('Download backup',True),('Share JSON',False),('Save offline copy',True)]:
         if not private:p.once("dialog",lambda d:d.accept())
-        with p.expect_download() as event:p.click('text='+name)
+        p.click('#fileMenu')
+        with p.expect_download() as event:p.get_by_role('button',name=name,exact=True).click()
         data=event.value.path().read_text()
         assert ('PRIVATE' in data)==private
     p.wait_for_function('!unsaved')
@@ -71,6 +74,7 @@ with sync_playwright() as pw:
     p.click('text=Notebook')
     assert 'PRIVATE' in p.inner_text('#out')
     assert not errors,errors
+    p.click('#moreTools')
     p.click('#tabs button:text("Research")')
     p.fill('#question','Where did I connect forgiveness with reconciliation?')
     p.click('text=Find evidence')
@@ -98,10 +102,12 @@ with sync_playwright() as pw:
     item=json.loads(event.value.path().read_text())[0]
     assert item['source']=='C.txt' and item['excerpt']=='I remember a trip to the mountains.'
     p.once("dialog",lambda d:d.accept())
-    with p.expect_download() as event:p.click('text=Share JSON')
+    p.click('#fileMenu')
+    with p.expect_download() as event:p.click('#fileDialog button:text("Share JSON")')
     assert 'reviews' not in event.value.path().read_text()
     p.wait_for_function('!unsaved')
     p.reload()
+    p.click('#moreTools')
     p.click('#tabs button:text("Research")')
     assert '1 of 1' in p.inner_text('#reviewStats')
     p.evaluate("""()=>{

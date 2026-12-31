@@ -140,7 +140,7 @@ function heatmap(ids){
  const missing=records.filter(set=>!canon.some(b=>set.has(normalize(b)))).length
  const target=bookIndex<0?'':canon[bookIndex]+(chapterIndex?' '+chapterIndex:'')
  let html='<h2>Bible coverage</h2><div class=row>'+Object.keys(coverageViews).map(k=>'<button class="'+(field===k?'on':'')+'" onclick="coverageKind=\''+k+'\';render()">'+coverageViews[k]+'</button>').join('')+'</div>'+
- '<p>Each sermon counts once per cell. All references includes primary passages, custom tags and transcript mentions. 66-book Protestant canon · '+missing+' filtered sermons without a recognized book in this view. Counts cover imported sermons only. A zero may reflect missing transcripts or unrecognized references.</p>'
+ '<p>'+({combined:'Includes main passages, Scripture tags and mentions in the transcript.',primary:'Shows the main passage for each sermon. You can review and correct automatic choices below.',custom:'Shows passages you tagged on sermons or excerpts.',mentions:'Shows references found in the transcript, including brief mentions.'})[field]+' Select a book, then a chapter to see the sermons.</p><small>Each sermon counts once per book or chapter. '+missing+' without a recognized book in this view.</small>'
  if(field==='primary'){
   const pending=ids.filter(i=>automatic(db[i].s)||!passageFor(db[i].s))
   html+='<details><summary>Review automatic and unassigned passages · '+pending.length+'</summary>'+pending.map(i=>{

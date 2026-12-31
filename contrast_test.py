@@ -27,6 +27,9 @@ with sync_playwright() as pw:
             for button in p.locator(selector).all():
                 ratio=button.evaluate(contrast)
                 assert ratio>=4.5,(width,button.inner_text(),ratio)
+        p.evaluate("library.sermons=[sermon(source('a.txt',parse('a.txt','Luke 2')))];changed()")
+        p.click('#advanced summary')
+        p.click('#moreTools')
         check('header button,#tabs button,#manage,#review')
         p.locator('#manage').hover()
         check('#manage')

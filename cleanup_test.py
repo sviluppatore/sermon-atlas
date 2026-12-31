@@ -45,6 +45,7 @@ with sync_playwright() as pw:
     assert 'song lyric' in page.inner_text('#cue')
     page.click('#close')
     assert page.evaluate("windowsFor([0]).every(x=>!x.excerpt.includes('lyric'))")
+    page.click('#moreTools')
     page.click('#tabs button:text("Cleanup")')
     page.click('#out article button')
     page.click('text=Keep everything')

@@ -8,6 +8,7 @@ def upload(selector, name, body):
     page.wait_for_function("s=>!document.querySelector(s).value", arg=selector)
 
 def download(selector):
+    page.click("#fileMenu")
     with page.expect_download() as event:
         page.click(selector)
     return event.value.path().read_text()
@@ -58,6 +59,7 @@ with sync_playwright() as pw:
     page.fill('[name=title]',"Sample")
     page.fill('[name=labels]',"Easter, Family")
     page.click("#editForm button.on")
+    if not page.is_visible("#custom"): page.click("#advanced summary")
     page.select_option("#custom","family")
     page.click("article .link")
     page.click("#cue summary:text('Tag excerpts')")
@@ -67,9 +69,11 @@ with sync_playwright() as pw:
     page.click("#close")
     page.wait_for_function("!unsaved")
     page.reload()
+    if not page.is_visible("#custom"): page.click("#advanced summary")
     page.select_option("#custom","test excerpt")
     assert page.inner_text("article h3")=="Sample"
     assert not errors,errors
+    if not page.is_visible("#custom"): page.click("#advanced summary")
     page.select_option("#custom","")
     line="This sentence also appears in the captions."
     upload("#files","Sunday.txt",line+"\nMissing paragraph")
@@ -85,13 +89,15 @@ with sync_playwright() as pw:
     page.click("#cue button:text('Matching caption')")
     assert "Sunday.vtt" in page.inner_text("#cue")
     page.click("#close")
-    page.click("article summary")
+    page.click("article .tools > summary")
+    page.click("article summary:text('Sources')")
     page.click("button:text('Use for reading')")
     page.fill("#q","")
     assert page.evaluate("library.sermons.at(-1).sources[0].name")=="Sunday.vtt"
     grouped=download("#backup")
     page.fill("#q","Missing paragraph")
-    page.click("article summary")
+    page.click("article .tools > summary")
+    page.click("article summary:text('Sources')")
     page.once("dialog",lambda d:d.accept())
     page.locator("button",has_text="Split").last.click()
     assert "1 of 4 sermons" in page.inner_text("#status")
@@ -107,6 +113,7 @@ with sync_playwright() as pw:
     page.click("#review")
     assert "Check excerpt tags" in page.inner_text("#pairs")
     page.click("#matches button:text('Close')")
+    if not page.is_visible("#custom"): page.click("#advanced summary")
     page.select_option("#custom","family")
     answers=iter(["Easter",None])
     def respond(dialog):

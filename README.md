@@ -6,6 +6,8 @@ Search a pastor’s transcripts, explore shared themes and Scripture references,
 
 Save the HTML file locally and open it in a browser. Choose **Import transcripts** and select VTT, TXT, MD, Markdown or mixed ZIP files. Try searching for a phrase, opening a timestamp or line number, and selecting a shared passage to find related sermons.
 
+**Getting started** — Use Library to search and read. Coverage shows Bible books and chapters. Notebook holds personal notes. Outlines helps you prepare a message. Choose Help for a walkthrough, More tools for research and cleanup, and Library files for backups, restore and sharing.
+
 ## Keep your library safe
 
 Check the save status under the filters. IndexedDB autosaves in the same browser profile and location where supported. A moved file, private window, browser cleanup or storage restrictions can make data unavailable. If you see a tab-only warning, export before closing.

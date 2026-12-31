@@ -35,7 +35,7 @@ function manage(){
  render()
 }
 function displayTitle(d){return d.s.meta.title||d.name.split('/').pop().replace(supported,'').replaceAll('_',' ')}
-function metaText(s){return Object.keys(fields).slice(1).map(k=>k==='passage'?(passageFor(s)&&(automatic(s)?'Auto primary · ':'Primary · ')+passageFor(s)):s.meta[k]).filter(Boolean).join(' · ')}
+function metaText(s){return Object.keys(fields).slice(1).map(k=>k==='passage'?(passageFor(s)&&(automatic(s)?'Suggested passage · ':'Primary · ')+passageFor(s)):s.meta[k]).filter(Boolean).join(' · ')}
 function edit(i){
  const {s}=db[i]
  const guess=groups.get(s).inferred

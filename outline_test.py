@@ -9,6 +9,7 @@ with sync_playwright() as pw:
     page.route("**/*",lambda r:r.fulfill(path="SermonAtlas.html",content_type="text/html"))
     page.goto("http://localhost/test")
     def download(selector):
+        if selector in ["#save","#backup","#fileDialog button:text('Share JSON')"]:page.click("#fileMenu")
         with page.expect_download() as d:page.click(selector)
         return d.value.path().read_text()
     page.click("text=Outlines")
@@ -45,7 +46,7 @@ with sync_playwright() as pw:
     assert "Prayer" in page.inner_text("#cue .focus")
     page.click("#close")
     page.once("dialog",lambda d:d.accept())
-    assert "outlines" not in json.loads(download("text=Share JSON"))
+    assert "outlines" not in json.loads(download("#fileDialog button:text('Share JSON')"))
     backup=download("#backup")
     assert len(json.loads(backup)["outlines"])==2
     page.once("dialog",lambda d:d.accept())

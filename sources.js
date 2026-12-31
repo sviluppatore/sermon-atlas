@@ -37,7 +37,7 @@ function results(term,key,tag){
   if(term){
    const text=candidates.filter(i=>db[i].lower.includes(term))
    if(text.length)candidates=text
-   else if(!Object.values(s.meta).some(v=>v.toLowerCase().includes(term)))
+   else if(!g.combined.has(normalize(term))&&!Object.keys(fields).some(k=>s.meta[k]?.toLowerCase().includes(term)))
     candidates=candidates.filter(i=>db[i].name.toLowerCase().includes(term))
   }
   if(!candidates.length)continue
