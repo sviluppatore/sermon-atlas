@@ -46,9 +46,10 @@ function shared(input,old){
  ensure(input.version===1&&Array.isArray(input.sermons))
  const sermons=input.sermons.map(s=>{
   const meta={}
-  for(const k of ['title','speaker','date','series','service','passage']){
+  for(const k of ['title','speaker','date','series','service','passage','passageMode']){
    if(s.meta[k]!==undefined){ensure(typeof s.meta[k]==='string');meta[k]=s.meta[k]}
   }
+  ensure(meta.passageMode===undefined||meta.passageMode==='manual')
   ensure(Array.isArray(s.sources)&&s.sources.length)
   const sources=s.sources.map(({id,name,rows})=>{
    unique(id)

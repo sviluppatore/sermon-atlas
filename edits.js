@@ -35,16 +35,27 @@ function manage(){
  render()
 }
 function displayTitle(d){return d.s.meta.title||d.name.split('/').pop().replace(supported,'').replaceAll('_',' ')}
-function metaText(s){return Object.keys(fields).slice(1).map(k=>s.meta[k]&&(k==='passage'?'Primary · ':'')+s.meta[k]).filter(Boolean).join(' · ')}
+function metaText(s){return Object.keys(fields).slice(1).map(k=>k==='passage'?(passageFor(s)&&(automatic(s)?'Auto primary · ':'Primary · ')+passageFor(s)):s.meta[k]).filter(Boolean).join(' · ')}
 function edit(i){
  const {s}=db[i]
- $('editFields').innerHTML=Object.entries(fields).map(([k,label])=>'<label>'+label+'<input name="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(s.meta[k]||'')+'"></label>').join('')+
+ const guess=groups.get(s).inferred
+ $('editFields').innerHTML=Object.entries(fields).map(([k,label])=>'<label>'+label+'<input name="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(k==='passage'?passageFor(s):s.meta[k]||'')+'"></label>').join('')+
+ '<label><input type=checkbox id=autoPassage '+(automatic(s)?'checked':'')+'> Assign primary passage automatically</label>'+
+ '<small>'+(guess?esc(guess.value+' · '+guess.confidence+' confidence')+'<br>'+esc(guess.evidence):'No clear primary passage detected.')+'<br>Editing the passage turns off automatic assignment. Save an empty field with automatic assignment off to leave it unassigned.</small>'+
  '<label>Custom tags · separate with commas<input name="labels" value="'+esc(s.labels.join(', '))+'"></label><small>Existing tags · '+esc(listLabels().join(', ')||'None yet')+'</small>'
+ const input=$('editForm').elements.passage
+ input.oninput=()=>{$('autoPassage').checked=false}
+ $('autoPassage').onchange=()=>{if($('autoPassage').checked)input.value=guess?.value||''}
  $('editor').showModal()
  $('editForm').onsubmit=e=>{
   e.preventDefault()
   const data=new FormData(e.target)
   for(const k of Object.keys(fields))s.meta[k]=data.get(k).trim()
+  if($('autoPassage').checked){
+   delete s.meta.passage
+   delete s.meta.passageMode
+  }else if(!s.meta.passage)s.meta.passageMode='manual'
+  else delete s.meta.passageMode
   s.labels=labels(data.get('labels'))
   $('editor').close()
   changed()

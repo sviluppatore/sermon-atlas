@@ -37,7 +37,7 @@ function newOutline(i){
   }else if(d.cleaned[first]===d.rows[first])parts[0].clips.push({source:d.f.id,start:first,end:first})
  }
  const list=library.outlines??=[]
- outlineIndex=list.push({id:uid(),title:d?displayTitle(d):'',passage:d?.s.meta.passage||'',idea:'',parts})-1
+ outlineIndex=list.push({id:uid(),title:d?displayTitle(d):'',passage:d?passageFor(d.s):'',idea:'',parts})-1
  mode=8
  saveStructure()
  $('draftTitle').focus()

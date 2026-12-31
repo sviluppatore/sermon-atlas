@@ -87,7 +87,7 @@ applyTheme()
 const $=id=>document.getElementById(id),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const themes={Prayer:'pray(?:s|er|ers|ed|ing)?',Grace:'grace|gracious',Faith:'faith|faithful|faithfulness',Forgiveness:'forgiv(?:e|en|eness|ing)|forgave',Hope:'hope|hoping',Love:'love|loved|loving',Mercy:'mercy|merciful',Discipleship:'disciples?|discipleship',Resurrection:'resurrection|risen',Salvation:'salvation|saved',Repentance:'repent|repentance|repented',Worship:'worship|worshipping',Justice:'justice|injustice',Peace:'peace|peaceful',Generosity:'generous|generosity',Baptism:'baptism|baptized',Suffering:'suffer(?:ing|ed|s)?',Joy:'joy|joyful'}
 const books='Genesis Exodus Leviticus Numbers Deuteronomy Joshua Judges Ruth Samuel Kings Chronicles Ezra Nehemiah Esther Job Psalms? Proverbs Ecclesiastes Song_of_Solomon Isaiah Jeremiah Lamentations Ezekiel Daniel Hosea Joel Amos Obadiah Jonah Micah Nahum Habakkuk Zephaniah Haggai Zechariah Malachi Matthew Mark Luke John Acts Romans Corinthians Galatians Ephesians Philippians Colossians Thessalonians Timothy Titus Philemon Hebrews James Peter Jude Revelation'.split(' ').join('|').replaceAll('_',' ')
-const refs=new RegExp('\\b([123] )?('+books+') (?:chapter (?:number )?)?(\\d{1,3})(?:(?: *: *|,? +(?:and +)?verses? +)(\\d{1,3}))?\\b','gi')
+const refs=new RegExp('\\b([123] )?('+books+') (?:(?:and )?chapter (?:number )?)?(\\d{1,3})(?:(?: *: *|,? +(?:and +)?verses? +(?:number +)?)(\\d{1,3}))?\\b','gi')
 const supported=/\.(vtt|txt|md|markdown)$/i
 function parse(name,raw){
 if(!supported.test(name))return []

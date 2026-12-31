@@ -84,3 +84,9 @@ Run `python3 cleanup_test.py` for the Romans 8 and cleanup regression cases.
 For Markdown with a Full Transcription heading and timed sections, Cleanup estimates sermon boundaries from spoken transitions and some common refrains. Review the first and last included rows, especially for special services or music within the message. When no opening is recognized, the spoken sections stay available for review. Use Adjust a paragraph to keep text between exact phrases in an original row. Keep everything disables automatic cuts for that source. Reset to automatic reapplies detection. Search and cleaned TXT use the selection. Saved citations still refer to original rows.
 
 Coverage counts distinct sermons. All references combines detected mentions, Scripture tags and primary passages. A mention alone does not establish that a passage was the main text.
+
+### Automatic primary passages
+
+Coverage → Primary passages → Review automatic and unassigned passages opens a list of sermons to check. Select a title to see the supporting excerpt. You can also use Edit sermon in Library. Type a correction and save to override detection. Uncheck automatic assignment to confirm the current value or leave the field blank. Check it again to resume detection.
+
+The browser ranks references in cleaned text using opening instructions, reading ranges and repetition. Close ties and weak evidence stay unassigned. Confidence describes the signals found, not a measured probability. Automatic results recalculate locally when sources or private cleanup change. Saved corrections and opt-outs belong to the shared sermon and persist in backups. No external AI service is used.

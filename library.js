@@ -19,7 +19,7 @@ function validate(value){
   identify(s)
   if(s.meta===undefined)s.meta={}
   if(s.labels===undefined)s.labels=[]
-  check(s.meta&&Object.getPrototypeOf(s.meta)===Object.prototype&&Object.entries(s.meta).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==='string'))
+  check(s.meta&&Object.getPrototypeOf(s.meta)===Object.prototype&&Object.entries(s.meta).every(([k,v])=>(Object.hasOwn(fields,k)||k==='passageMode'&&v==='manual')&&typeof v==='string'))
   check(Array.isArray(s.labels)&&s.labels.every(tag=>typeof tag==='string'&&tag.trim()&&!tag.includes(',')))
   check(Array.isArray(s.sources)&&s.sources.length)
   for(const f of s.sources){

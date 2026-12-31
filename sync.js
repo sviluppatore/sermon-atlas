@@ -27,7 +27,7 @@ function separateLibrary(){
  const personal={files:[],outlines:drafts(),separate:library.separate||[]}
  const sermons=library.sermons.map(s=>{
   const meta={}
-  for(const k of Object.keys(fields))if(s.meta[k]!==undefined)meta[k]=s.meta[k]
+  for(const k of [...Object.keys(fields),"passageMode"])if(s.meta[k]!==undefined)meta[k]=s.meta[k]
   return {id:s.id,meta,sources:s.sources.map(f=>{
    const {id,name,rows,raw,ranges,annotations,reviews,excluded,cuts}=f
    if(excluded!==undefined||raw!==undefined||ranges.length||annotations?.length||reviews?.length||s.labels.length)
