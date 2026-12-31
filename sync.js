@@ -29,9 +29,9 @@ function separateLibrary(){
   const meta={}
   for(const k of Object.keys(fields))if(s.meta[k]!==undefined)meta[k]=s.meta[k]
   return {id:s.id,meta,sources:s.sources.map(f=>{
-   const {id,name,rows,raw,ranges,annotations,reviews}=f
-   if(raw!==undefined||ranges.length||annotations?.length||reviews?.length||s.labels.length)
-    personal.files.push({id,labels:s.labels,raw,ranges,annotations,reviews})
+   const {id,name,rows,raw,ranges,annotations,reviews,excluded}=f
+   if(excluded!==undefined||raw!==undefined||ranges.length||annotations?.length||reviews?.length||s.labels.length)
+    personal.files.push({id,labels:s.labels,raw,ranges,annotations,reviews,excluded})
    return {id,name,rows}
   })}
  })
@@ -47,7 +47,7 @@ function combine(archive,personal){
    if(!entry)continue
    files.delete(f.id)
    s.labels.push(...entry.labels)
-   for(const k of ['raw','ranges','annotations','reviews'])if(entry[k]!==undefined)f[k]=entry[k]
+   for(const k of ['raw','ranges','annotations','reviews','excluded'])if(entry[k]!==undefined)f[k]=entry[k]
   }
   s.labels=labels(s.labels.join(','))
  }

@@ -26,6 +26,14 @@ function validate(value){
    identify(f)
    check(f.raw===undefined||typeof f.raw==="string")
    check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
+   if(f.excluded!==undefined){
+    let last=-1
+    check(Array.isArray(f.excluded))
+    for(const range of f.excluded){
+     check(Array.isArray(range)&&range.length===2&&range.every(Number.isInteger)&&range[0]>last&&range[0]<=range[1]&&range[1]<f.rows.length)
+     last=range[1]
+    }
+   }
    checkAnnotations(f,check)
    if(f.ranges===undefined)f.ranges=[]
    check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))
@@ -44,7 +52,7 @@ function validate(value){
 }
 let library=validate(JSON.parse($('data').textContent))
 function project(){
- return library.sermons.flatMap(s=>s.sources.map(f=>({...index([f.name,f.rows]),s,f})))
+ return library.sermons.flatMap(s=>s.sources.map(f=>({...cleanIndex(f),s,f})))
 }
 function changed(){
  db=project()

@@ -35,6 +35,7 @@ function windowsFor(ids){
  for(const i of ids)for(const k of groups.get(db[i].s).ids){
   const rows=db[k].rows
   for(let start=0;start<rows.length;){
+   if(db[k].hidden.has(start)){start++;continue}
    let end=start,text=rows[start][1]
    // Some TXT files contain a whole sermon on one line. Preserve the row
    // citation but restrict matches to overlapping local windows.
@@ -47,7 +48,7 @@ function windowsFor(ids){
     start++
     continue
    }
-   while(end+1<rows.length&&end-start<9&&text.length<420&&text.length+rows[end+1][1].length<750)text+=' '+rows[++end][1]
+   while(end+1<rows.length&&!db[k].hidden.has(end+1)&&end-start<9&&text.length<420&&text.length+rows[end+1][1].length<750)text+=' '+rows[++end][1]
    docs.push({k,start,end,excerpt:rows.slice(start,end+1).map(x=>x[1]).join('\n'),words:terms(text),story:storyPattern.test(text)})
    start+=Math.max(1,Math.ceil((end-start+1)*0.6))
   }

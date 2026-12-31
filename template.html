@@ -75,8 +75,9 @@ applyTheme()
 <div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
 <details id=advanced oninput="render()"><summary>More filters · dates, speaker, series and primary passage</summary><div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
 <nav id=tabs></nav><p id=status role=status></p><section id=out></section>
-<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. Saved HTML and backup JSON include full transcripts and private notes in plain text. Share JSON omits annotations, reviews, tags and raw files. Check the transcript and metadata for sensitive details before sharing.</p></details></main>
+<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. Cleanup automatically hides likely music and marked service sections. Original rows remain in backups and sync. Review the Cleanup tab for exclusions. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. Saved HTML and backup JSON include full transcripts and private notes in plain text. Share JSON omits annotations, reviews, tags and raw files. Check the transcript and metadata for sensitive details before sharing.</p></details></main>
 <dialog id=pulpit aria-label="Preaching mode"><div class=row><button onclick="pulpit.close()">Exit</button><small id=awake></small><button aria-label="Smaller text" onclick="resizePage(-3)">A−</button><button aria-label="Larger text" onclick="resizePage(3)">A+</button></div><section id=sermonPage></section><div class=row><button id=prior onclick="preach(slide-1)">← Back</button><span id=sectionCount></span><button class=on id=following onclick="preach(slide+1)">Next →</button></div></dialog>
+<dialog id=cleaner><button style="float:right;position:sticky;top:0" onclick="this.closest('dialog').close()">Done</button><section id=cleanBody></section></dialog>
 <dialog id=matches><button onclick="this.closest('dialog').close()">Close</button><h2>Possible matches</h2><p>Same-path changes stay separate. Check the original wording and tagged excerpts before grouping.</p><div id=pairs></div></dialog>
 <dialog id=editor><form id=editForm><h2>Edit sermon</h2><div id=editFields></div><button class=on>Save changes</button> <button type=button onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
@@ -102,9 +103,15 @@ let end=t.at(-1);if(t.length>1&&t[0]===last)t.shift();last=end
 let line=t.join(' ').replace(/\s+/g,' ').trim()
 if(line)rows.push([m[1],line])
 }return rows}
-function index([name,rows]){
+function index([name,rows],hidden=new Set()){
 let body='',offset=[],tags=new Map()
-for(let [time,t] of rows){offset.push(body.length);let text=t
+let gap=false
+for(let [time,t] of rows){
+ if(hidden.has(offset.length)){offset.push(null);gap=true;continue}
+ if(gap&&body)body+='… '
+ gap=false
+ offset.push(body.length)
+ let text=t
 if(/\.(md|markdown)$/i.test(name)){
  text=text.replace(/^\s*(?:#{1,6}|>|[-*+])\s+/,'').replace(/\[([^\]]+)\]\([^)]+\)/g,'$1').replace(/(\*\*|__|\*|_|`)(.+?)\1/g,'$2')
 }
@@ -155,11 +162,11 @@ $('custom').value=$('filter').value=''
 $('q').value='';mode=0;changed()}
 function pick(i){$('filter').value=keys[i];mode=0;render()}
 function chip(k){return '<button class="tag '+(themes[k]?'':'ref')+'" onclick="reader.close();pick('+keys.indexOf(k)+')">'+esc(k)+'</button>'}
-function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
+function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x!==null&&x<=p))}
 function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
-$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook','Research','Outlines'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
+$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook','Research','Outlines','Cleanup'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
 let ids=refine(results(term,key,$('custom').value))
 $('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
@@ -171,7 +178,7 @@ if(mode===8){
 }
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode>=3){
- $('out').innerHTML=[timeline,heatmap,connections,notebook,researchPanel][mode-3](ids)
+ $('out').innerHTML=[timeline,heatmap,connections,notebook,researchPanel,null,cleanupPanel][mode-3](ids)
  return
 }
 else if(mode){
@@ -180,14 +187,16 @@ for(let i of ids)for(let k of groups.get(db[i].s).tags)if(!!themes[k]===(mode===
 let list=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{numeric:true}));count=list.length
 if(count)html='<p>Sermons mentioning each '+(mode===2?'theme by keyword':'chapter or verse')+'. Select one to see the evidence.</p><div class=grid>'+list.slice(0,limit).map(([k,n])=>'<article><button class=link onclick="pick('+keys.indexOf(k)+')">'+esc(k)+'</button> · '+n+' / '+ids.length+'<meter value="'+n+'" max="'+ids.length+'"></meter></article>').join('')+'</div>'
 }else for(let i of ids.slice(0,limit)){
-let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)??d.offset[range?.start??0],r=rowAt(d,pos),tags=[...groups.get(d.s).tags]
-html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><button class=tag onclick="edit('+i+')">Edit sermon</button>'+sourceMenu(i)+'<p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
+let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)??d.offset[range?.start??0],r=range&&p<0&&!key?range.start:rowAt(d,pos),tags=[...groups.get(d.s).tags]
+html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><button class=tag onclick="edit('+i+')">Edit sermon</button>'+cleanButton(i)+sourceMenu(i)+'<p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
 }
 $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filters.</p>')+(count>limit?'<button onclick="limit+=30;render(true)">Show more</button>':'')}
-function readAt(i,r,end=r){
+function readAt(i,r,end=r,original=false){
 let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[],times=timeLinks(i)
+original=original||d.hidden.has(r)||d.hidden.has(end)||d.rows.slice(r,end+1).some((_,n)=>d.hidden.has(r+n))
+let toggle=d.hidden.size?'<button onclick="readAt('+i+','+r+','+end+','+!original+')">'+(original?'Show cleaned text':'Show original · '+d.hidden.size+' hidden')+'</button>':''
 if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
-$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+staleWarning(i)+clipTools(i,r,end)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+toggle+staleWarning(i)+clipTools(i,r,end)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>!original&&d.hidden.has(j)?'':'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+(d.hidden.has(j)?' · Hidden':'')+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
 $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{
@@ -198,7 +207,7 @@ copy.querySelector('#syncPanel').hidden=true
 copy.querySelector('#syncMessage').textContent='Local only'
 copy.querySelector('#accessKey').removeAttribute('value')
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
-for(const id of ['sermonPage','speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
+for(const id of ['cleanBody','sermonPage','speaker','series','service','pairs','editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
 /*STORAGE*/
 start()

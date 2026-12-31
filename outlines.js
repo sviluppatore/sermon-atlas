@@ -23,15 +23,18 @@ function newOutline(i){
  const d=db[i]
  let parts=['Introduction','Main point','Application','Conclusion'].map(outlinePart)
  if(d){
+  const first=d.rows.findIndex((_,j)=>!d.hidden.has(j))
+  if(first<0)return alert('All rows are hidden. Review cleanup or start a blank outline.')
   const markers=[]
   d.rows.forEach(([time,text],start)=>{
+   if(d.hidden.has(start))return
    const match=text.match(/^\s*(?:#{1,6}\s+(.+)|((?:point (?:one|two|three|\d+)|introduction|conclusion|application|firstly|secondly|thirdly|finally)\b.*))$/i)
    if(match)markers.push({start,heading:(match[1]||match[2]).slice(0,100)})
   })
   if(markers.length){
-   if(markers[0].start)markers.unshift({start:0,heading:'Opening'})
+   if(markers[0].start!==first)markers.unshift({start:first,heading:'Opening'})
    parts=markers.map(({start,heading})=>({...outlinePart(heading),clips:[{source:d.f.id,start,end:start}]}))
-  }else parts[0].clips.push({source:d.f.id,start:0,end:0})
+  }else parts[0].clips.push({source:d.f.id,start:first,end:first})
  }
  const list=library.outlines??=[]
  outlineIndex=list.push({id:uid(),title:d?displayTitle(d):'',passage:d?.s.meta.passage||'',idea:'',parts})-1

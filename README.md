@@ -33,7 +33,7 @@ Run `python3 test.py` with Python Playwright and Chromium at `/usr/bin/chromium`
 ## Explore the archive
 
 - **Timeline** sorts sermons newest first and puts undated records in a separate group. Under **More filters**, combine speaker, series, service, inclusive dates and a primary book or passage with a phrase and tag. To find the last sermon on Philippians, enter Philippians under primary passage and open Timeline.
-- **Coverage** uses the 66-book Protestant list. Choose primary passages entered by the user or numeric mentions detected in transcripts. Select a book, then a chapter. The results appear below the cells. Zero means no recognized match in this filtered library. Missing transcripts, abbreviations, spoken numbers and complex passage ranges can affect the counts.
+- **Coverage** uses the 66-book Protestant list. Use All references or filter by primary passages, Scripture tags or detected mentions. Select a book, then a chapter. The results appear below the cells. Zero means no recognized match in this filtered library. Missing transcripts, abbreviations, spoken numbers and complex passage ranges can affect the counts.
 - **Connections** shows a selected sermon and its neighbors. Each labeled link has two buttons. Select either one to check its evidence. Metadata-only connections open the beginning of the transcript.
 - **Notebook** collects private notes, bookmarks and illustrations. Open a source, expand the private entry controls, set the start and end rows and save. Quotes are drawn from the stored transcript rows.
 
@@ -68,3 +68,13 @@ The downloadable HTML remains local. Open an outline and select **Preach** for a
 ## YunoHost
 
 See [Native YunoHost installation](YUNOHOST.md) to use existing portal users, app permissions and server backups. The packaging manifest and lifecycle hooks are at the repository root. The Docker deployment retains its own key-based authentication.
+
+## Coverage and service transcript cleanup
+
+Coverage opens on **All references**. Primary passages, Scripture-shaped custom tags (including excerpt tags) and automatic transcript mentions each contribute to the book and chapter totals. A sermon with multiple matching sources counts once per cell. Select a book or chapter to see why each sermon counted. The separate views let you distinguish intentional preaching from a passing reference. Private tags and cleanup choices may produce different counts for different users.
+
+**Cleanup** automatically checks existing and new sources for musical symbols, song headings, music cues, repeated refrains and explicit service boundaries. Confident matches are hidden from normal reading, phrase search, automatic Scripture and theme detection, research and new outline suggestions. Repeated lines by themselves are review suggestions. Detection is local and heuristic. It can miss unmarked lyrics and hide speech, especially when a caption contains both. Check the source before relying on the results.
+
+Open Cleanup from the navigation or a sermon card. Inspect original rows, set the first and last rows and choose **Keep only this range** to isolate the message. Hide or restore individual ranges, keep everything, reset to automatic or download the cleaned TXT. Manual decisions are private and persist in backups and account sync. Cleanup retains all original rows, existing citations, personal annotations and explicit tags. Shared data and backups still include the original service content. Use the cleaned TXT if you want a separate text file containing only included rows.
+
+Run `python3 cleanup_test.py` for the Romans 8 and cleanup regression cases.
