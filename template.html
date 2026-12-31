@@ -34,7 +34,7 @@ applyTheme()
 <main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
 <nav id=tabs></nav><p id=status role=status></p><section id=out></section>
-<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Each file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Files stay in this browser tab. Save an offline copy before closing to keep your collection. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. Each imported file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Files stay in this browser tab. Save an offline copy before closing to keep your collection. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
 <script>/*LIB*/</script>
 <script type=application/json id=data>[]</script>
@@ -76,8 +76,19 @@ keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare
 $('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
 $('save').disabled=!db.length;render()}
 $('files').onchange=async e=>{
-let map=new Map(db.map(d=>[d.name,d])),bad=[],n=0
-function add(name,raw){let rows=parse(name,raw);if(!rows.length)return bad.push(name);map.set(name,index([name,rows]));n++}
+let map=new Map(db.map(d=>[d.name,d])),bad=[],n=0,empty=0
+function add(name,raw){
+ if(!supported.test(name))return bad.push(name)
+ if(!raw.replace(/[\s\u200B\u2060]/g,'')){empty++;return}
+ let rows=parse(name,raw)
+ if(!rows.length){
+  if(/\.vtt$/i.test(name)&&/^WEBVTT\b/.test(raw.trim())&&(!raw.includes('-->')||/^\d+(?::\d\d){1,2}[.,]\d+\s*-->/m.test(raw))){
+   empty++;return
+  }
+  return bad.push(name)
+ }
+ map.set(name,index([name,rows]));n++
+}
 for(let file of e.target.files)try{
 if(/\.zip$/i.test(file.name)){
 let entries=fflate.unzipSync(new Uint8Array(await file.arrayBuffer()),{filter:f=>supported.test(f.name)&&!/(^|\/)(__MACOSX|\._)/.test(f.name)})
@@ -85,7 +96,9 @@ if(!Object.keys(entries).length)bad.push(file.name)
 for(let [name,bytes] of Object.entries(entries))add(name,new TextDecoder().decode(bytes))
 }else add(file.name,await file.text())
 }catch{bad.push(file.name)}
-db=[...map.values()];note=n+' imported. '+(bad.length?'Skipped '+bad.join(', ')+'. ':'');e.target.value='';$('q').value='';mode=0;init()}
+note=n+' imported. '+(empty?'Ignored '+empty+' empty or captionless '+(empty===1?'file. ':'files. '):'')+(bad.length?'Skipped '+bad.join(', ')+'. ':'');e.target.value=''
+if(!n){render();return}
+db=[...map.values()];$('q').value='';mode=0;init()}
 function pick(i){$('filter').value=keys[i];mode=0;render()}
 function chip(k){return '<button class="tag '+(themes[k]?'':'ref')+'" onclick="reader.close();pick('+keys.indexOf(k)+')">'+esc(k)+'</button>'}
 function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
