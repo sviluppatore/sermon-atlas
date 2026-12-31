@@ -15,8 +15,10 @@
 .dark :is(nav button.on,main button:hover,dialog button:hover,#close:hover){background:#387462;color:white}
 #editFields{display:grid;gap:14px;margin:20px 0}#editFields input{display:block;width:100%}input[type=number]{width:95px}
 .heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:6px;margin:20px 0}.heat button{color:inherit;text-align:left}.heat b{float:right}.period,#advanced{border-bottom:1px solid #849e9455;padding:16px 0}.period summary{font:24px Georgia}#advanced .row{margin:12px 0}#advanced input{max-width:100%}#advanced label{max-width:100%}
+.edge{display:grid;grid-template-columns:1fr minmax(150px,30%) 1fr;align-items:center;margin:14px 0;text-align:center;background:linear-gradient(#86a698,#86a698) center/100% 2px no-repeat}.edge span{padding:7px;background:#23594f;color:white;border-radius:20px;font-size:14px}.dark .endpoint,.dark textarea{background:#1c2c29;color:inherit}.endpoint:hover small{color:inherit}textarea{width:100%;margin:12px 0;padding:12px;border-radius:8px;font:inherit}blockquote{margin:14px 0;padding-left:16px;border-left:3px solid #76ab94;white-space:pre-wrap}#writing{margin:15px 0}#entryForm{padding:14px 0}
+@media(max-width:650px){.edge{grid-template-columns:100%;gap:8px;background-size:2px 100%}}
 </style>
-<header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
+<header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button onclick="shareCopy()">Share JSON</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
 <script>
 const root=document.documentElement, themePicker=document.getElementById('theme')
 const systemDark=matchMedia('(prefers-color-scheme: dark)')
@@ -118,13 +120,13 @@ function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
 function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
-$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
+$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
 let ids=refine(results(term,key,$('custom').value))
 $('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode>=3){
- $('out').innerHTML=mode===3?timeline(ids):heatmap(ids)
+ $('out').innerHTML=[timeline,heatmap,connections,notebook][mode-3](ids)
  return
 }
 else if(mode){
@@ -137,10 +139,10 @@ let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=
 html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><button class=tag onclick="edit('+i+')">Edit sermon</button>'+sourceMenu(i)+'<p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
 }
 $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filters.</p>')+(count>limit?'<button onclick="limit+=30;render(true)">Show more</button>':'')}
-function readAt(i,r){
+function readAt(i,r,end=r){
 let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[],times=timeLinks(i)
 if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
-$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+staleWarning(i)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j===r||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+staleWarning(i)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
 $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{

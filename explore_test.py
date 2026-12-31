@@ -42,3 +42,30 @@ with sync_playwright() as pw:
     assert 'Philippians' in p.inner_text('#cue .focus')
     p.click('#close')
     assert not errors,errors
+    p.click('#tabs button:text("Connections")')
+    assert 'Philippians 2:3' in p.inner_text('.edge:has-text("Mention · Philippians 2:3")')
+    for k in range(2):
+        p.locator('.edge:has-text("Mention · Philippians 2:3") button').nth(k).click()
+        assert "Philippians" in p.inner_text("#cue .focus")
+        if k:
+            p.click("#close")
+            continue
+        p.click("#writing summary")
+        p.select_option("#kind","Illustration")
+        p.fill("#entryEnd","3")
+        p.fill("#memo","PRIVATE <secret>")
+        p.click("text=Save entry")
+        p.click("#close")
+    p.click('text=Notebook')
+    assert 'PRIVATE <secret>' in p.inner_text('#out')
+    assert 'make peace' in p.inner_text('blockquote')
+    for name,private in [('Backup JSON',True),('Share JSON',False),('Save offline copy',True)]:
+        if not private:p.once("dialog",lambda d:d.accept())
+        with p.expect_download() as event:p.click('text='+name)
+        data=event.value.path().read_text()
+        assert ('PRIVATE' in data)==private
+    p.wait_for_function('!unsaved')
+    p.reload()
+    p.click('text=Notebook')
+    assert 'PRIVATE' in p.inner_text('#out')
+    assert not errors,errors

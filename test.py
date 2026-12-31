@@ -60,7 +60,7 @@ with sync_playwright() as pw:
     page.click("#editForm button.on")
     page.select_option("#custom","family")
     page.click("article .link")
-    page.click("#cue summary")
+    page.click("#cue summary:text('Tag excerpts')")
     page.fill("#last","2")
     page.fill("#labelText","Test excerpt")
     page.get_by_role("button",name="Tag excerpt",exact=True).click()

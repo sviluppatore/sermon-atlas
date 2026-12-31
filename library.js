@@ -26,6 +26,7 @@ function validate(value){
    identify(f)
    check(f.raw===undefined||typeof f.raw==="string")
    check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
+   checkAnnotations(f,check)
    if(f.ranges===undefined)f.ranges=[]
    check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))
    for(const row of f.rows){
