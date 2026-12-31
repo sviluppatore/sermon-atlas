@@ -50,3 +50,13 @@ Search runs entirely in the browser. It uses English word groups, overlapping ex
 **Share JSON** exports source rows, IDs, filenames and sermon metadata. It omits notes, bookmarks, illustrations, reviews, raw file copies and all custom tags. Review the remaining content for personal details. No button sends files to another person.
 
 Run `python3 explore_test.py` after the baseline checks for coverage, timelines, graph links, privacy, research and review export. See `explore.js`, `connections.js`, `notebook.js` and `research.js` for those features.
+
+## Draft a sermon outline
+
+Choose **Outlines → New outline** even with an empty library. Enter a title, Scripture and central idea. Edit the suggested sections, add points or move them up and down. The outline selector switches between private drafts. Changes follow the same autosave status as the rest of your library.
+
+**Start from transcript** creates a separate draft from one selected source. It uses Markdown headings and explicit cues such as “Point one” and “Finally” at the start of a row. Each detected heading links to its source row. If no cues are found, the standard template links to the opening row. Review the structure and write your own notes.
+
+To collect evidence, open a transcript and expand **Add to outline** at the top. Choose the draft and section, set the first and last row numbers and attach the excerpt. The source link reopens that range. Detaching a quote leaves the transcript intact.
+
+**Export Markdown** downloads only the current outline with its notes, quotations and source locations. Treat it as private. Backup JSON and saved HTML include all drafts. Share JSON omits them. Use the current app for restoring outline backups. Test the workflow with `python3 outline_test.py`.

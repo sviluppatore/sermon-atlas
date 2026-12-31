@@ -22,6 +22,7 @@ main{margin:24px auto}h1{font-size:clamp(30px,4vw,42px);margin:0}.heading{displa
 #storage,#status{font-size:14px;margin:6px 0}#advanced{padding:10px 0}#tabs{margin:12px 0;gap:4px}#tabs button:last-child{margin-left:auto;text-decoration:underline}
 #out{margin:14px 0}#out>article{margin:10px 0}#out h3{overflow-wrap:anywhere}#q{padding:12px}#answers small,#reviewStats{overflow-wrap:anywhere}
 @media(max-width:680px){header strong{flex-basis:100%}header button,header select,#tabs button,#custom,#review,#manage{padding:8px;font-size:13px}#tabs button:last-child{margin-left:0}article{padding:16px}.row{gap:7px}#q{flex-basis:100%}.heading{margin-bottom:10px}#advanced input{width:100%}main{margin-top:16px}#out button{overflow-wrap:anywhere}}
+.plan input,.plan textarea{display:block;width:100%;margin:8px 0 16px}.plan input{font:22px Georgia}.plan article{border-left:4px solid #83a794}.plan label{font-size:14px}#clipTools{margin:14px 0}#clipTools select{margin:10px 0}#draftSelect,#outlineSource{max-width:min(100%,380px)}
 </style>
 <header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button onclick="shareCopy()">Share JSON</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
 <script>
@@ -93,7 +94,7 @@ setupExplore()
 keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
 $('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
 if(keys.includes(lastFilter))$('filter').value=lastFilter
-$('save').disabled=!db.length;render()}
+$('save').disabled=!db.length&&!drafts().length;render()}
 $('files').onchange=async e=>{
 let incoming=[],bad=[],n=0,empty=0
 function add(name,raw){
@@ -128,11 +129,16 @@ function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
 function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
-$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook','Research'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
+$('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','Connections','Notebook','Research','Outlines'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="clearFilters()">Clear filters</button>'
 let ids=refine(results(term,key,$('custom').value))
 $('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
 if(mode!==7)researchResults=null
+if(mode===8){
+ $('status').textContent=drafts().length+' private outlines · Included in backups and offline copies. Omitted from Share JSON.'
+ $('out').innerHTML=outlinePanel()
+ return
+}
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode>=3){
  $('out').innerHTML=[timeline,heatmap,connections,notebook,researchPanel][mode-3](ids)
@@ -151,7 +157,7 @@ $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filt
 function readAt(i,r,end=r){
 let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[],times=timeLinks(i)
 if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
-$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+staleWarning(i)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+staleWarning(i)+clipTools(i,r,end)+notebookTools(i,r)+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j>=r&&j<=end||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+(times.get(t)||'')+'</p>').join('')
 $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{

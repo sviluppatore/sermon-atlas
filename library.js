@@ -39,6 +39,7 @@ function validate(value){
   const sources=new Set(value.sermons.flatMap(s=>s.sources.map(f=>f.id)))
   check(Array.isArray(value.separate)&&value.separate.every(x=>typeof x==='string'&&x.split(':').length===2&&x.split(':').every(id=>sources.has(id))))
  }
+ checkOutlines(value,check,identify)
  return value
 }
 let library=validate(JSON.parse($('data').textContent))
@@ -68,7 +69,8 @@ $('restore').onchange=async e=>{
   }
   const incoming=validate(JSON.parse(raw))
   const count=incoming.sermons.reduce((n,s)=>n+s.sources.length,0)
-  if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources)? This replaces all '+library.sermons.length+' current sermons. Cancel to back up first.'))return
+  if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources) and '+(incoming.outlines?.length||0)+' outlines? This replaces all current sermons and '+drafts().length+' outlines. Cancel to back up first.'))return
+  outlineIndex=0
   library=incoming
   note='Restored library. '
   for(const el of document.querySelectorAll('#advanced input,#advanced select,#q,#filter,#custom'))el.value=''

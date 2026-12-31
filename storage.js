@@ -31,11 +31,20 @@ function writeLibrary(){
   }
  })
 }
+let saveTimer
+function scheduleSave(){
+ clearTimeout(saveTimer)
+ unsaved=true
+ storageStatus('Saving…')
+ saveTimer=setTimeout(persist,450)
+}
 function persist(){
+ clearTimeout(saveTimer)
+ saveTimer=null
  unsaved=true
  storageStatus('Saving…')
  const task=pending=pending.then(writeLibrary).then(()=>{
-  if(task===pending){unsaved=false;storageStatus('Saved in this browser · Keep a separate backup')}
+  if(task===pending&&!saveTimer){unsaved=false;storageStatus('Saved in this browser · Keep a separate backup')}
  }).catch(()=>{
   storageStatus('Changes in this tab only. Storage failed or another tab changed the library. Download a backup before closing.')
  })
@@ -50,13 +59,13 @@ async function start(){
   if(stored){
    const saved=validate(stored.library)
    revision=stored.revision
-   if(library.sermons.length&&JSON.stringify(saved)!==JSON.stringify(library)){
+   if((library.sermons.length||drafts().length)&&JSON.stringify(saved)!==JSON.stringify(library)){
     if(confirm('This copy differs from browser storage. OK opens the browser library. Cancel opens the embedded copy in memory without overwriting stored changes.')){
      library=saved
     }else{storage.close();throw Error('Snapshot only')}
    }else library=saved
    storageStatus('Loaded from this browser · Keep a separate backup')
-  }else if(library.sermons.length)persist()
+  }else if((library.sermons.length||drafts().length))persist()
   else storageStatus('Autosave available in this browser')
  }catch{
   storage?.close()
