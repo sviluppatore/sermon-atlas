@@ -17,6 +17,11 @@
 .heat{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(165px,100%),1fr));gap:6px;margin:20px 0}.heat button{color:inherit;text-align:left}.heat b{float:right}.period,#advanced{border-bottom:1px solid #849e9455;padding:16px 0}.period summary{font:24px Georgia}#advanced .row{margin:12px 0}#advanced input{max-width:100%}#advanced label{max-width:100%}
 .edge{display:grid;grid-template-columns:1fr minmax(150px,30%) 1fr;align-items:center;margin:14px 0;text-align:center;background:linear-gradient(#86a698,#86a698) center/100% 2px no-repeat}.edge span{padding:7px;background:#23594f;color:white;border-radius:20px;font-size:14px}.dark .endpoint,.dark textarea{background:#1c2c29;color:inherit}.endpoint:hover small{color:inherit}textarea{width:100%;margin:12px 0;padding:12px;border-radius:8px;font:inherit}blockquote{margin:14px 0;padding-left:16px;border-left:3px solid #76ab94;white-space:pre-wrap}#writing{margin:15px 0}#entryForm{padding:14px 0}
 @media(max-width:650px){.edge{grid-template-columns:100%;gap:8px;background-size:2px 100%}}
+header{padding:15px 4%;gap:8px}header button,header select,#tabs button,#review,#custom,#manage{font-size:14px;padding:9px 12px}
+main{margin:24px auto}h1{font-size:clamp(30px,4vw,42px);margin:0}.heading{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-bottom:18px}
+#storage,#status{font-size:14px;margin:6px 0}#advanced{padding:10px 0}#tabs{margin:12px 0;gap:4px}#tabs button:last-child{margin-left:auto;text-decoration:underline}
+#out{margin:14px 0}#out>article{margin:10px 0}#out h3{overflow-wrap:anywhere}#q{padding:12px}#answers small,#reviewStats{overflow-wrap:anywhere}
+@media(max-width:680px){header strong{flex-basis:100%}header button,header select,#tabs button,#custom,#review,#manage{padding:8px;font-size:13px}#tabs button:last-child{margin-left:0}article{padding:16px}.row{gap:7px}#q{flex-basis:100%}.heading{margin-bottom:10px}#advanced input{width:100%}main{margin-top:16px}#out button{overflow-wrap:anywhere}}
 </style>
 <header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button onclick="shareCopy()">Share JSON</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
 <script>
@@ -35,12 +40,12 @@ themePicker.onchange=()=>{
 systemDark.addEventListener('change',applyTheme)
 applyTheme()
 </script>
-<main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
+<main><div class=heading><h1>Preaching library</h1><p id=storage role=status>Opening library…</p></div>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
-<div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button onclick="manage()">Manage selected tag</button></div>
+<div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button id=review onclick="review()">Review matches</button><button id=manage onclick="manage()">Manage selected tag</button></div>
 <details id=advanced oninput="render()"><summary>More filters · dates, speaker, series and primary passage</summary><div class=row><label>From <input type=date id=fromDate></label><label>Through <input type=date id=toDate></label><select id=speaker aria-label=Speaker></select><select id=series aria-label=Series></select><select id=service aria-label=Service></select><input id=primary placeholder="Primary passage or book" aria-label="Primary passage"></div></details>
-<p id=storage role=status>Opening library…</p><p><small>Backups and saved copies contain private transcript text. Store them securely.</small></p><nav id=tabs></nav><p id=status role=status></p><section id=out></section>
-<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<nav id=tabs></nav><p id=status role=status></p><section id=out></section>
+<details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. New files stay separate until grouped. Review matches before counting sermons. Matching caption links require unique exact text. Titles initially come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. Saved HTML and backup JSON include full transcripts and private notes in plain text. Share JSON omits annotations, reviews, tags and raw files. Check the transcript and metadata for sensitive details before sharing.</p></details></main>
 <dialog id=matches><button onclick="this.closest('dialog').close()">Close</button><h2>Possible matches</h2><p>Same-path changes stay separate. Check the original wording and tagged excerpts before grouping.</p><div id=pairs></div></dialog>
 <dialog id=editor><form id=editForm><h2>Edit sermon</h2><div id=editFields></div><button class=on>Save changes</button> <button type=button onclick="this.closest('dialog').close()">Cancel</button></form></dialog>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
@@ -178,12 +183,13 @@ function ask(illustrations){
  const idf=w=>Math.log((docs.length+1)/((frequency.get(w)||0)+1))+1
  const related=[...context].filter(([w,n])=>n>=2&&frequency.get(w)<docs.length*.6&&w.length>3)
   .map(([w,n])=>[w,n*idf(w)]).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([w])=>w)
+ const contextNorm=Math.sqrt(related.reduce((sum,w)=>sum+(context.get(w)*idf(w))**2,0))||1
  for(const doc of docs){
   doc.near=related.filter(w=>doc.words.has(w))
   // Cosine similarity to a sparse context vector learned from this collection.
   const norm=Math.sqrt([...doc.words].reduce((sum,w)=>sum+idf(w)**2,0))
   const overlap=doc.near.reduce((sum,w)=>sum+context.get(w)*idf(w)**2,0)
-  doc.score=overlap/(norm||1)+doc.hits.length/(norm||1)
+  doc.score=overlap/contextNorm/(norm||1)+doc.hits.length/(norm||1)
  }
  const recent=/\b(last|latest|recent|recently|when)\b/i.test(question)
  const dated=doc=>db[doc.k].s.meta.date||''
@@ -723,7 +729,11 @@ $('restore').onchange=async e=>{
   if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources)? This replaces all '+library.sermons.length+' current sermons. Cancel to back up first.'))return
   library=incoming
   note='Restored library. '
-  $('q').value=''
+  for(const el of document.querySelectorAll('#advanced input,#advanced select,#q,#filter,#custom'))el.value=''
+  question=focusId=''
+  researchResults=null
+  bookIndex=-1
+  shelf='All'
   mode=0
   changed()
  }catch{ $('status').textContent='Cannot restore this file. Choose a valid Atlas backup or saved HTML copy.' }
@@ -732,11 +742,13 @@ $('restore').onchange=async e=>{
 
 let db=[],keys=[],mode=0,limit=30,note=''
 function init(){
+const lastFilter=$('filter').value
 refreshLabels()
 groupIndex()
 setupExplore()
 keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
 $('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
+if(keys.includes(lastFilter))$('filter').value=lastFilter
 $('save').disabled=!db.length;render()}
 $('files').onchange=async e=>{
 let incoming=[],bad=[],n=0,empty=0
@@ -762,8 +774,9 @@ for(let [name,bytes] of Object.entries(entries))add(name,new TextDecoder().decod
 }catch{bad.push(file.name)}
 note=n+' imported. '+(empty?'Ignored '+empty+' empty or captionless '+(empty===1?'file. ':'files. '):'')+(bad.length?'Skipped '+bad.join(', ')+'. ':'');e.target.value=''
 if(!n){render();return}
+for(const el of document.querySelectorAll('#advanced input,#advanced select'))el.value=''
 for(const f of incoming)library.sermons.push(sermon(f))
-$('custom').value=''
+$('custom').value=$('filter').value=''
 $('q').value='';mode=0;changed()}
 function pick(i){$('filter').value=keys[i];mode=0;render()}
 function chip(k){return '<button class="tag '+(themes[k]?'':'ref')+'" onclick="reader.close();pick('+keys.indexOf(k)+')">'+esc(k)+'</button>'}
@@ -775,6 +788,7 @@ $('tabs').innerHTML=['Library','Scripture map','Themes','Timeline','Coverage','C
 let ids=refine(results(term,key,$('custom').value))
 $('status').textContent=note+(db.length?ids.length+' of '+groups.size+' sermons · '+db.length+' sources':'')
 let html='',count=ids.length
+if(mode!==7)researchResults=null
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
 else if(mode>=3){
  $('out').innerHTML=[timeline,heatmap,connections,notebook,researchPanel][mode-3](ids)

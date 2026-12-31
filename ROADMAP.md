@@ -2,11 +2,22 @@
 
 ## Start the next Codex session
 
-> Read README.md and ROADMAP.md. Run python3 build.py and python3 test.py. Phase 1 is implemented. After the user approves Phase 2, begin with combined filters and the timeline. Use one count per sermon, preserve undated records and distinguish primary passages from detected mentions. Preserve offline exports and the version 1 backup reader. Rebuild the single-file app and add synthetic regression tests before pushing.
+> Read README.md and ROADMAP.md. Rebuild with python3 build.py and run python3 test.py and python3 explore_test.py. The planned implementation through Phase 3 is in place. Prioritize validation with the pastor before changing retrieval. Keep private examples, reviews and populated backups out of Git. Preserve the single-file workflow and existing backups.
 
 ## Current handoff
 
-Phase 1 shipped in b46a40e, b098891, 1848beb and 0d6d7ad with follow-up browser checks. Phase 2 has not started. The milestones below retain the original acceptance criteria.
+Phase 1 shipped in b46a40e, b098891, 1848beb and 0d6d7ad. Phase 2 shipped in 14abeea and f9289bd. Phase 3 shipped in c50a577 and d85a756. The milestones below preserve the original scope.
+
+Phase 2 uses one count per grouped sermon. Coverage defaults to the 66-book Protestant canon. Notes, bookmarks and illustrations attach to source rows. Private exports include them. Shared JSON uses an explicit list of allowed fields.
+
+Phase 3 uses local concept matching and sparse word-context similarity. It provides extractive answers and ranked leads without a remote model. Optional reviews attach to an exact question and source excerpt. Browser tests use synthetic passages. No pastor-reviewed evaluation set was supplied, so real-world accuracy is pending.
+
+### Pastor review protocol
+
+1. Keep a private backup and open it on the target device. Confirm autosave after closing and reopening. Check a mix of short captions and longer text sources.
+2. Before searching, have the pastor identify known sermons and source lines for several questions. Include a primary passage, a passing mention, two related themes, an illustration and a question with no supporting sermon.
+3. Open the cited locations. Rate each excerpt and export private reviews. Separately record expected sermons that search missed. Compare supported citations among reviewed hits and known sermons recovered among expected sermons. Track unanswered questions separately.
+4. Report aggregate findings without private text. Test changes against the same questions and add anonymized synthetic regression cases.
 
 Version 1 stores sermons with nested sources. The first source is preferred. Derived search indexes are rebuilt on load. Excerpt ranges use zero-based inclusive row positions within one immutable source. Legacy HTML recovers only the rows present in that snapshot. Changed files get new IDs and same-path warnings. Grouping retains source IDs and the first sermon ID. Splitting assigns a new sermon ID. See README.md for user workflows.
 

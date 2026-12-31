@@ -29,3 +29,24 @@ Edit `template.html` (interface, search and import), `library.js` (backup), `sto
 On a clean checkout, rebuilding should leave `git diff --exit-code -- SermonAtlas.html` clean. See the [regression checklist](ROADMAP.md#regression-checklist) before shipping changes.
 
 Run `python3 test.py` with Python Playwright and Chromium at `/usr/bin/chromium`. It serves synthetic documents via intercepted localhost requests. Direct file URL storage varies by browser. Check it separately on the target device.
+
+## Explore the archive
+
+- **Timeline** sorts sermons newest first and puts undated records in a separate group. Under **More filters**, combine speaker, series, service, inclusive dates and a primary book or passage with a phrase and tag. To find the last sermon on Philippians, enter Philippians under primary passage and open Timeline.
+- **Coverage** uses the 66-book Protestant list. Choose primary passages entered by the user or numeric mentions detected in transcripts. Select a book, then a chapter. The results appear below the cells. Zero means no recognized match in this filtered library. Missing transcripts, abbreviations, spoken numbers and complex passage ranges can affect the counts.
+- **Connections** shows a selected sermon and its neighbors. Each labeled link has two buttons. Select either one to check its evidence. Metadata-only connections open the beginning of the transcript.
+- **Notebook** collects private notes, bookmarks and illustrations. Open a source, expand the private entry controls, set the start and end rows and save. Quotes are drawn from the stored transcript rows.
+
+## Ask a research question
+
+Clear unrelated filters, open **Research** and try “Where did I connect forgiveness with reconciliation?” or “When did I last preach on grace?” Use **Suggest illustrations** with a topic or an empty question to find possible stories. Open a citation to inspect its context. Confirm the selected rows before saving a bookmark or illustration.
+
+Search runs entirely in the browser. It uses English word groups, overlapping excerpts and vocabulary learned from matching passages. It ranks by concept coverage, recency for time questions and similarity to the local context. One excerpt per sermon is shown. The summary reports counts and dates. Related leads can be incomplete or wrong. Results cannot establish a theological position, recognize every paraphrase or replace a pastor’s judgment. Long single lines can produce partial excerpts linked to their full line.
+
+**Review citation** records a private judgment. Export private reviews to compare results with the pastor’s assessment. The displayed percentage describes rated results only. Questions, quotes and filenames in a review export are sensitive.
+
+## Sharing and development
+
+**Share JSON** exports source rows, IDs, filenames and sermon metadata. It omits notes, bookmarks, illustrations, reviews, raw file copies and all custom tags. Review the remaining content for personal details. No button sends files to another person.
+
+Run `python3 explore_test.py` after the baseline checks for coverage, timelines, graph links, privacy, research and review export. See `explore.js`, `connections.js`, `notebook.js` and `research.js` for those features.

@@ -77,12 +77,13 @@ function ask(illustrations){
  const idf=w=>Math.log((docs.length+1)/((frequency.get(w)||0)+1))+1
  const related=[...context].filter(([w,n])=>n>=2&&frequency.get(w)<docs.length*.6&&w.length>3)
   .map(([w,n])=>[w,n*idf(w)]).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([w])=>w)
+ const contextNorm=Math.sqrt(related.reduce((sum,w)=>sum+(context.get(w)*idf(w))**2,0))||1
  for(const doc of docs){
   doc.near=related.filter(w=>doc.words.has(w))
   // Cosine similarity to a sparse context vector learned from this collection.
   const norm=Math.sqrt([...doc.words].reduce((sum,w)=>sum+idf(w)**2,0))
   const overlap=doc.near.reduce((sum,w)=>sum+context.get(w)*idf(w)**2,0)
-  doc.score=overlap/(norm||1)+doc.hits.length/(norm||1)
+  doc.score=overlap/contextNorm/(norm||1)+doc.hits.length/(norm||1)
  }
  const recent=/\b(last|latest|recent|recently|when)\b/i.test(question)
  const dated=doc=>db[doc.k].s.meta.date||''

@@ -71,7 +71,11 @@ $('restore').onchange=async e=>{
   if(!confirm('Restore '+incoming.sermons.length+' sermons ('+count+' sources)? This replaces all '+library.sermons.length+' current sermons. Cancel to back up first.'))return
   library=incoming
   note='Restored library. '
-  $('q').value=''
+  for(const el of document.querySelectorAll('#advanced input,#advanced select,#q,#filter,#custom'))el.value=''
+  question=focusId=''
+  researchResults=null
+  bookIndex=-1
+  shelf='All'
   mode=0
   changed()
  }catch{ $('status').textContent='Cannot restore this file. Choose a valid Atlas backup or saved HTML copy.' }
