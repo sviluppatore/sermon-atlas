@@ -1,6 +1,6 @@
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
-function source(name,rows){return {id:uid(),name,rows}}
-function sermon(src){return {id:uid(),sources:[src]}}
+function source(name,rows){return {id:uid(),name,rows,ranges:[]}}
+function sermon(src){return {id:uid(),sources:[src],meta:{},labels:[]}}
 function validate(value){
  const ids=new Set()
  function check(ok){if(!ok)throw Error('Invalid or unsupported library')}
@@ -17,10 +17,16 @@ function validate(value){
  check(value.version===1&&Array.isArray(value.sermons))
  for(const s of value.sermons){
   identify(s)
+  if(s.meta===undefined)s.meta={}
+  if(s.labels===undefined)s.labels=[]
+  check(s.meta&&Object.getPrototypeOf(s.meta)===Object.prototype&&Object.entries(s.meta).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==='string'))
+  check(Array.isArray(s.labels)&&s.labels.every(tag=>typeof tag==='string'&&tag.trim()&&!tag.includes(',')))
   check(Array.isArray(s.sources)&&s.sources.length)
   for(const f of s.sources){
    identify(f)
    check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
+   if(f.ranges===undefined)f.ranges=[]
+   check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))
    for(const row of f.rows){
     check(Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==='string'&&v.trim()))
     check((/\.vtt$/i.test(f.name)?/^\d+(?::\d\d){1,2}[.,]\d+$/:/^Line [1-9]\d*$/).test(row[0]))

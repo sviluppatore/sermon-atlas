@@ -13,6 +13,7 @@
 .dark :is(mark,.focus){background:#644d24;color:#fff4ce}
 .dark .focus small{color:#ffe2a2}
 .dark :is(nav button.on,main button:hover,dialog button:hover,#close:hover){background:#387462;color:white}
+#editFields{display:grid;gap:14px;margin:20px 0}#editFields input{display:block;width:100%}input[type=number]{width:95px}
 </style>
 <header><strong>✳ &nbsp;Sermon Atlas</strong><input hidden multiple type=file id=files accept=".zip,.vtt,.txt,.md,.markdown"><button onclick="files.click()">＋ Import transcripts</button><button id=save disabled>Save offline copy</button><button id=backup>Backup JSON</button><button onclick="document.getElementById('restore').click()">Restore</button><input type=file hidden id=restore accept=".json,.html,.htm"><select id="theme" aria-label="Color theme"><option value="auto">System theme</option><option value="dark">Dark mode</option><option value="light">Light mode</option></select></header>
 <script>
@@ -33,8 +34,10 @@ applyTheme()
 </script>
 <main><small>PREACHING LIBRARY</small><h1>Explore the sermons</h1>
 <div class=row><input type=search id=q placeholder="Search a phrase, filename or reference…" aria-label="Search sermons"><select id=filter aria-label="Filter by connection"></select></div>
+<div class=row style="margin-top:12px"><select id=custom aria-label="Custom tags" onchange="render()"></select><button onclick="manage()">Manage selected tag</button></div>
 <p id=storage role=status>Opening library…</p><p><small>Backups and saved copies contain private transcript text. Store them securely.</small></p><nav id=tabs></nav><p id=status role=status></p><section id=out></section>
 <details><summary>How indexing and privacy work</summary><p>Import VTT, TXT or Markdown files individually or inside a ZIP. Text and Markdown use original line numbers. Markdown is displayed as source text. Empty files and VTT files without captions are ignored. Each imported file is a separate record, including any songs or announcements. Importing the same path replaces its record. Titles come from filenames. Search ignores case and joins adjacent captions. The map counts records with matching words or recognized numeric Bible references. A mention may be incidental. Spoken numbers and some abbreviations may be missed. Check the transcript before quoting.</p><p>Browser storage depends on the browser profile and file location. Moving the app or clearing site data may make your library unavailable. Keep a backup. The downloaded HTML contains the full transcripts in plain text. Keep it private.</p></details></main>
+<dialog id=editor><form id=editForm><h2>Edit sermon</h2><div id=editFields></div><button class=on>Save changes</button> <button type=button onclick="editor.close()">Cancel</button></form></dialog>
 <dialog id=reader><button id=close onclick="reader.close()">Close ×</button><div id=cue></div></dialog>
 <script>/*MIT License
 
@@ -91,9 +94,79 @@ let b=m[2].toLowerCase().replace(/^psalms$/,'psalm'),key=(m[1]||'')+b[0].toUpper
 for(let k of m[4]?[key,key+':'+m[4]]:[key])if(!tags.has(k))tags.set(k,m.index)}
 for(let [k,v] of Object.entries(themes)){let m=body.match(new RegExp('\\b('+v+')\\b','i'));if(m)tags.set(k,m.index)}
 return {name,rows,offset,tags,body,lower:body.toLowerCase()}}
+const fields={title:'Title',speaker:'Speaker',date:'Preaching date',series:'Series',service:'Service',passage:'Primary passage'}
+function labels(text){
+ const unique=new Map()
+ for(const v of text.split(','))if(v.trim())unique.set(v.trim().toLowerCase(),v.trim())
+ return [...unique.values()]
+}
+function allLabels(s){
+ return labels([...s.labels,...s.sources.flatMap(f=>f.ranges.map(r=>r.tag))].join(','))
+}
+function listLabels(){
+ return labels(library.sermons.flatMap(allLabels).join(',')).sort((a,b)=>a.localeCompare(b))
+}
+function refreshLabels(){
+ const current=$('custom').value
+ $('custom').innerHTML='<option value="">All custom tags</option>'+listLabels().map(tag=>'<option value="'+esc(tag.toLowerCase())+'">'+esc(tag)+'</option>').join('')
+ $('custom').value=current
+ if($('custom').selectedIndex<0)$('custom').selectedIndex=0
+}
+function manage(){
+ const from=$('custom').value
+ if(!from)return alert('Select a custom tag first. Add tags using Edit sermon.')
+ const input=prompt('Rename this tag everywhere. Enter another existing tag to merge, or leave blank to remove it.', $('custom').selectedOptions[0].text)
+ if(input===null||input.includes(','))return
+ const to=input.trim()
+ if(!confirm((to?'Change this tag to “'+to+'”':'Remove this tag')+' across all sermons and excerpts?'))return
+ for(const s of library.sermons){
+  s.labels=labels(s.labels.map(x=>x.toLowerCase()===from?to:x).join(','))
+  for(const f of s.sources){
+   for(const r of f.ranges)if(r.tag.toLowerCase()===from)r.tag=to
+   f.ranges=f.ranges.filter(r=>r.tag)
+  }
+ }
+ changed()
+ $('custom').value=to.toLowerCase()
+ render()
+}
+function displayTitle(d){return d.s.meta.title||d.name.split('/').pop().replace(supported,'').replaceAll('_',' ')}
+function metaText(s){return Object.keys(fields).slice(1).map(k=>s.meta[k]&&(k==='passage'?'Primary · ':'')+s.meta[k]).filter(Boolean).join(' · ')}
+function edit(i){
+ const {s}=db[i]
+ $('editFields').innerHTML=Object.entries(fields).map(([k,label])=>'<label>'+label+'<input name="'+k+'" type="'+(k==='date'?'date':'text')+'" value="'+esc(s.meta[k]||'')+'"></label>').join('')+
+ '<label>Custom tags · separate with commas<input name="labels" value="'+esc(s.labels.join(', '))+'"></label><small>Existing tags · '+esc(listLabels().join(', ')||'None yet')+'</small>'
+ $('editor').showModal()
+ $('editForm').onsubmit=e=>{
+  e.preventDefault()
+  const data=new FormData(e.target)
+  for(const k of Object.keys(fields))s.meta[k]=data.get(k).trim()
+  s.labels=labels(data.get('labels'))
+  $('editor').close()
+  changed()
+ }
+}
+function rangeTools(i,r){
+ const {f}=db[i]
+ return '<details><summary>Tag excerpts ('+f.ranges.length+')</summary><p>Use row numbers shown beside the source locations.</p><div class=row><label>First <input type=number id=first min=1 max="'+f.rows.length+'" value="'+(r+1)+'"></label><label>Last <input type=number id=last min=1 max="'+f.rows.length+'" value="'+(r+1)+'"></label><input id=labelText placeholder="Tag name" aria-label="Excerpt tag"><button onclick="addRange('+i+')">Tag excerpt</button></div>'+
+ f.ranges.map((x,j)=>'<p><button class=link onclick="readAt('+i+','+x.start+')">'+esc(x.tag)+' · rows '+(x.start+1)+'–'+(x.end+1)+'</button> <button onclick="removeRange('+i+','+j+')">Remove</button></p>').join('')+'</details>'
+}
+function addRange(i){
+ const f=db[i].f,start=Number($('first').value)-1,end=Number($('last').value)-1,tag=$('labelText').value.trim()
+ if(!tag||tag.includes(',')||![start,end].every(Number.isInteger)||start<0||end<start||end>=f.rows.length)return alert('Enter one tag and a valid range of rows.')
+ f.ranges.push({start,end,tag})
+ changed()
+ readAt(i,start)
+}
+function removeRange(i,j){
+ const [x]=db[i].f.ranges.splice(j,1)
+ changed()
+ readAt(i,x.start)
+}
+
 const uid=()=>Array.from(crypto.getRandomValues(new Uint32Array(4)),x=>x.toString(16).padStart(8,'0')).join('')
-function source(name,rows){return {id:uid(),name,rows}}
-function sermon(src){return {id:uid(),sources:[src]}}
+function source(name,rows){return {id:uid(),name,rows,ranges:[]}}
+function sermon(src){return {id:uid(),sources:[src],meta:{},labels:[]}}
 function validate(value){
  const ids=new Set()
  function check(ok){if(!ok)throw Error('Invalid or unsupported library')}
@@ -110,10 +183,16 @@ function validate(value){
  check(value.version===1&&Array.isArray(value.sermons))
  for(const s of value.sermons){
   identify(s)
+  if(s.meta===undefined)s.meta={}
+  if(s.labels===undefined)s.labels=[]
+  check(s.meta&&Object.getPrototypeOf(s.meta)===Object.prototype&&Object.entries(s.meta).every(([k,v])=>Object.hasOwn(fields,k)&&typeof v==='string'))
+  check(Array.isArray(s.labels)&&s.labels.every(tag=>typeof tag==='string'&&tag.trim()&&!tag.includes(',')))
   check(Array.isArray(s.sources)&&s.sources.length)
   for(const f of s.sources){
    identify(f)
    check(typeof f.name==='string'&&supported.test(f.name)&&Array.isArray(f.rows)&&f.rows.length)
+   if(f.ranges===undefined)f.ranges=[]
+   check(Array.isArray(f.ranges)&&f.ranges.every(r=>typeof r.tag==='string'&&r.tag.trim()&&!r.tag.includes(',')&&Number.isInteger(r.start)&&Number.isInteger(r.end)&&r.start>=0&&r.start<=r.end&&r.end<f.rows.length))
    for(const row of f.rows){
     check(Array.isArray(row)&&row.length===2&&row.every(v=>typeof v==='string'&&v.trim()))
     check((/\.vtt$/i.test(f.name)?/^\d+(?::\d\d){1,2}[.,]\d+$/:/^Line [1-9]\d*$/).test(row[0]))
@@ -161,6 +240,7 @@ $('restore').onchange=async e=>{
 
 let db=project(),keys=[],mode=0,limit=30,note=''
 function init(){
+refreshLabels()
 keys=[...new Set(db.flatMap(d=>[...d.tags.keys()]))].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
 $('filter').innerHTML='<option value="">All connections</option>'+keys.map(k=>'<option>'+esc(k)+'</option>').join('')
 $('save').disabled=!db.length;render()}
@@ -177,7 +257,7 @@ function add(name,raw){
   return bad.push(name)
  }
  let prev=map.get(name)
-if(prev)prev.f.rows=rows
+if(prev){if(prev.f.ranges.length)return bad.push(name);prev.f.rows=rows}
 else{
  const f=source(name,rows)
  library.sermons.push(sermon(f))
@@ -201,8 +281,8 @@ function rowAt(d,p){return Math.max(0,d.offset.findLastIndex(x=>x<=p))}
 function render(more=false){
 if(!more)limit=30
 let term=$('q').value.trim().toLowerCase(),key=$('filter').value
-$('tabs').innerHTML=['Library','Scripture map','Themes'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="q.value=filter.value=note=\'\';render()">Clear filters</button>'
-let ids=db.map((d,i)=>i).filter(i=>(!key||db[i].tags.has(key))&&(db[i].lower.includes(term)||db[i].name.toLowerCase().includes(term)))
+$('tabs').innerHTML=['Library','Scripture map','Themes'].map((v,i)=>'<button class="'+(i===mode?'on':'')+'" onclick="mode='+i+';render()">'+v+'</button>').join('')+'<button onclick="q.value=custom.value=filter.value=note=\'\';render()">Clear filters</button>'
+let ids=db.map((d,i)=>i).filter(i=>(!$('custom').value||allLabels(db[i].s).some(t=>t.toLowerCase()===$('custom').value))&&(!key||db[i].tags.has(key))&&(db[i].lower.includes(term)||[db[i].name,...Object.values(db[i].s.meta)].join(' ').toLowerCase().includes(term)))
 $('status').textContent=note+(db.length?ids.length+' of '+db.length+' transcripts':'')
 let html='',count=ids.length
 if(!db.length)html='<article id=welcome><h2>Start with your sermon transcripts</h2><p>Choose VTT captions, plain text (.txt), Markdown (.md or .markdown), or a ZIP containing any combination. Search what was said, explore shared passages and follow a timestamp or line number back to its context.</p><button class=on onclick="files.click()">Choose files</button></article>'
@@ -212,20 +292,20 @@ for(let i of ids)for(let k of db[i].tags.keys())if(!!themes[k]===(mode===2))tota
 let list=[...totals].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],undefined,{numeric:true}));count=list.length
 if(count)html='<p>Transcripts mentioning each '+(mode===2?'theme by keyword':'chapter or verse')+'. Select one to see the evidence.</p><div class=grid>'+list.slice(0,limit).map(([k,n])=>'<article><button class=link onclick="pick('+keys.indexOf(k)+')">'+esc(k)+'</button> · '+n+' / '+ids.length+'<meter value="'+n+'" max="'+ids.length+'"></meter></article>').join('')+'</div>'
 }else for(let i of ids.slice(0,limit)){
-let d=db[i],p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)||0,r=rowAt(d,pos),tags=[...d.tags.keys()]
-html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(d.name.split('/').pop().replace(supported,'').replaceAll('_',' '))+'</h3><p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
+let d=db[i],range=d.f.ranges.find(x=>x.tag.toLowerCase()===$('custom').value),p=term?d.lower.indexOf(term):-1,pos=p>=0?p:d.tags.get(key)??d.offset[range?.start??0],r=rowAt(d,pos),tags=[...d.tags.keys()]
+html+='<article><small>'+esc(d.name)+'</small><h3>'+esc(displayTitle(d))+'</h3><div>'+esc(metaText(d.s))+'</div><div>'+esc(allLabels(d.s).map(x=>'#'+x).join(' '))+'</div><button class=tag onclick="edit('+i+')">Edit sermon</button><p>'+(pos>65?'…':'')+esc(d.body.slice(Math.max(0,pos-65),pos))+(p>=0?'<mark>'+esc(d.body.substr(pos,term.length))+'</mark>':'')+esc(d.body.substr(pos+(p>=0?term.length:0),155))+'…</p><button class=link onclick="readAt('+i+','+r+')">'+d.rows[r][0]+' · Read transcript ↗</button><p>'+tags.slice(0,7).map(chip).join('')+'</p>'+(tags.length>7?'<details><summary>More connections</summary>'+tags.slice(7).map(chip).join('')+'</details>':'')+'</article>'
 }
 $('out').innerHTML=(html||'<p>No matches. Try a shorter phrase or clear the filters.</p>')+(count>limit?'<button onclick="limit+=30;render(true)">Show more</button>':'')}
 function readAt(i,r){
 let d=db[i],term=$('q').value.trim().toLowerCase(),hits=[]
 if(term)for(let p=0;(p=d.lower.indexOf(term,p))>=0;p+=term.length)hits.push(rowAt(d,p))
-$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j===r||hits.includes(j)?'focus':'')+'"><small>'+time+'</small> &nbsp;'+esc(t)+'</p>').join('')
+$('cue').innerHTML='<h2>'+esc(d.name)+'</h2>'+rangeTools(i,r)+[...d.tags.keys()].map(chip).join('')+'<hr>'+d.rows.map(([time,t],j)=>'<p id="r'+j+'" class="'+(j===r||hits.includes(j)||d.f.ranges.some(x=>j>=x.start&&j<=x.end)?'focus':'')+'"><small>#'+(j+1)+' · '+time+'</small> &nbsp;'+esc(t)+'</p>').join('')
 $('reader').showModal();$('r'+r).scrollIntoView({block:'center'})}
 $('q').oninput=$('filter').onchange=()=>render()
 $('save').onclick=()=>{
 const copy=document.documentElement.cloneNode(true)
 copy.querySelector('#data').textContent=JSON.stringify(library).replaceAll('<','\\u003c')
-for(const id of ['storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
+for(const id of ['editFields','custom','storage','out','cue','status','filter','tabs'])copy.querySelector('#'+id).replaceChildren()
 downloadFile('My Sermon Atlas.html','<!doctype html>'+copy.outerHTML,'text/html')}
 // One record per app location. Compare revisions inside the write transaction.
 let storage, revision=null, pending=Promise.resolve(), unsaved=false

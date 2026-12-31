@@ -54,3 +54,19 @@ with sync_playwright() as pw:
     page.reload()
     page.wait_for_selector("article .link")
     assert download("#backup")==backup
+    page.locator("article button",has_text="Edit sermon").first.click()
+    page.fill('[name=title]',"Sample")
+    page.fill('[name=labels]',"Easter, Family")
+    page.click("#editForm button.on")
+    page.select_option("#custom","family")
+    page.click("article .link")
+    page.click("#cue summary")
+    page.fill("#last","2")
+    page.fill("#labelText","Test excerpt")
+    page.get_by_role("button",name="Tag excerpt",exact=True).click()
+    page.click("#close")
+    page.wait_for_function("!unsaved")
+    page.reload()
+    page.select_option("#custom","test excerpt")
+    assert page.inner_text("article h3")=="Sample"
+    assert not errors,errors
